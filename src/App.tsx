@@ -273,7 +273,7 @@ function JournalApp({
   const brewMethodItems = data.equipment.filter((item) => item.type === 'Brew method')
   const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
   const setupSteps = [
-    { id: 'equipment' as const, label: 'Equipment', complete: missingEquipmentKinds.length === 0, detail: `${equipmentKinds.length - missingEquipmentKinds.length}/${equipmentKinds.length} types` },
+    { id: 'equipment' as const, label: 'Gear', complete: missingEquipmentKinds.length === 0, detail: `${equipmentKinds.length - missingEquipmentKinds.length}/${equipmentKinds.length} types` },
     { id: 'profile' as const, label: 'Profile', complete: data.profiles.length > 0, detail: data.profiles.length ? `${data.profiles.length} saved` : 'Add one' },
     { id: 'recipes' as const, label: 'Recipes', complete: data.recipes.length > 0, detail: data.recipes.length ? `${data.recipes.length} saved` : 'Add one' },
     { id: 'water' as const, label: 'Water', complete: data.waters.length > 0, detail: data.waters.length ? `${data.waters.length} saved` : 'Add one' },
@@ -367,7 +367,7 @@ function JournalApp({
       return
     }
     if (!data.waters.length || !data.recipes.length || !data.profiles.length) {
-      pushToast('Add water, a recipe, and an equipment profile before brewing.')
+      pushToast('Add water, a recipe, and a gear profile before brewing.')
       if (!data.waters.length) setActiveSection('water')
       else if (!data.recipes.length) setActiveSection('recipes')
       else setActiveSection('equipment')
@@ -421,7 +421,7 @@ function JournalApp({
     if (!selectedMethod) {
       setToast(brewMethodItems.length
         ? 'Choose a saved brew method.'
-        : 'Add a brew method in Equipment before creating a recipe.')
+        : 'Add a brew method in Gear before creating a recipe.')
       return
     }
     const recipe: Recipe = {
@@ -454,7 +454,7 @@ function JournalApp({
       ...current,
       profiles: [profile, ...current.profiles],
     }))
-    pushToast('Equipment profile created')
+    pushToast('Gear profile created')
   }
 
   const saveEquipmentItem = (event: FormEvent<HTMLFormElement>) => {
@@ -468,7 +468,7 @@ function JournalApp({
       purchasedAt: String(form.get('purchasedAt') || dateInputValue()),
     }
     setData((current) => ({ ...current, equipment: [item, ...current.equipment] }))
-    pushToast(`${selectedEquipmentKind} added to your equipment`)
+    pushToast(`${selectedEquipmentKind} added to your gear`)
   }
   const saveBrew = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -511,8 +511,8 @@ function JournalApp({
         'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'roastLevel', 'storage', 'purchasedAt', 'color'] },
         'water.csv': { rows: data.waters, headers: ['id', 'name'] },
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'method', 'description', 'instructions'] },
-        'equipment.csv': { rows: data.equipment, headers: ['id', 'type', 'name', 'price', 'purchasedAt'] },
-        'equipment-profiles.csv': { rows: data.profiles, headers: ['id', 'name', 'equipmentIds'] },
+        'gear.csv': { rows: data.equipment, headers: ['id', 'type', 'name', 'price', 'purchasedAt'] },
+        'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds }) => ({ id, name, gearIds: equipmentIds })), headers: ['id', 'name', 'gearIds'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
         'profile.csv': { rows: [{ displayName: data.displayName, currency: data.currency }], headers: ['displayName', 'currency'] },
       }
@@ -592,7 +592,7 @@ function JournalApp({
           <NavItem active={activeSection === 'coffee'} label="Coffee bags" count={String(data.beans.length)} onClick={() => changeSection('coffee')} />
           <NavItem active={activeSection === 'water'} label="Water" count={String(data.waters.length)} onClick={() => changeSection('water')} />
           <NavItem active={activeSection === 'recipes'} label="Recipes" count={String(data.recipes.length)} onClick={() => changeSection('recipes')} />
-          <NavItem active={activeSection === 'equipment'} label="Equipment" count={String(data.equipment.length)} onClick={() => changeSection('equipment')} />
+          <NavItem active={activeSection === 'equipment'} label="Gear" count={String(data.equipment.length)} onClick={() => changeSection('equipment')} />
         </nav>
 
         <div className="sidebar-bottom">
@@ -734,7 +734,7 @@ function JournalApp({
 
         {activeSection === 'equipment' && (
           <div className="page-content">
-            <PageTitle title="Equipment" />
+            <PageTitle title="Gear" />
             <section className="gear-inventory-grid">
               {equipmentKinds.map((kind) => {
                 const items = data.equipment.filter((item) => item.type === kind)
@@ -746,9 +746,9 @@ function JournalApp({
               })}
             </section>
             <section className="panel profile-section">
-              <div className="panel-heading"><h2>Equipment profiles{!data.profiles.length && <RequirementMark label="Equipment profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
+              <div className="panel-heading"><h2>Gear profiles{!data.profiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
               {data.profiles.map((profile) => <div className="profile-card" key={profile.id}><div className="profile-card-heading"><strong>{profile.name}</strong>{profile.id === data.lastUsedProfileId && <span className="default-pill last-used-pill">Last used</span>}</div><div className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div></div>)}
-              {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each equipment type to create a profile." />}
+              {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
               {equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind)) && <p className="profile-requirement">Add one grinder, brew method, kettle, and scale.</p>}
             </section>
           </div>
@@ -795,7 +795,7 @@ function JournalApp({
                   <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
                   <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name} · {recipe.method}</option>)}</select></Field>
                 </div>
-                <Field label="Equipment profile"><select defaultValue={defaultProfileId} name="profileId" required>{data.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
+                <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{data.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
                 <div className="form-row two-col">
                   <Field label="Coffee dose" unit="g"><input defaultValue={defaultBrewDose} min="0.1" name="beansG" onChange={(event) => setBrewDose(Number(event.target.value))} required step="0.1" type="number" /></Field>
                   <Field label="Water" unit="g"><input defaultValue={defaultBrewWater} min="1" name="waterG" onChange={(event) => setBrewWater(Number(event.target.value))} required step="1" type="number" /></Field>
@@ -850,7 +850,7 @@ function JournalApp({
               <Field label="Recipe name"><input autoFocus name="name" placeholder="My morning pour over" required /></Field>
               {brewMethodItems.length
                 ? <Field label="Brew method"><select defaultValue="" name="method" required><option disabled value="">Choose a saved brew method</option>{brewMethodItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                : <p className="form-hint">Add a brew method in Equipment before creating a recipe.</p>}
+                : <p className="form-hint">Add a brew method in Gear before creating a recipe.</p>}
               <Field label="Description"><textarea name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
               <Field label="Brew steps / commands" hint="One step per line"><textarea name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
               <FormActions onCancel={() => setModal(null)} submitLabel="Save recipe" />
@@ -861,7 +861,7 @@ function JournalApp({
             <form className="form-grid" onSubmit={saveEquipmentItem}>
               <Field label={`${selectedEquipmentKind} name`}><input autoFocus name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
               <div className="form-row two-col"><Field label="Purchase price" unit={data.currency}><input min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field><Field label="Purchased on"><input defaultValue={dateInputValue()} name="purchasedAt" type="date" /></Field></div>
-              <p className="form-hint">Equipment profiles are built from your saved items.</p>
+              <p className="form-hint">Gear profiles are built from your saved items.</p>
               <FormActions onCancel={() => setModal(null)} submitLabel={`Add ${selectedEquipmentKind.toLowerCase()}`} />
             </form>
           )}
@@ -883,7 +883,7 @@ function JournalApp({
               <FormActions onCancel={() => setModal(null)} submitLabel="Save preferences" />
               <section aria-labelledby="settings-export-title" className="settings-export">
                 <h3 id="settings-export-title">Export journal</h3>
-                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, equipment, equipment profiles, brews, and your profile (display name and currency).</p>
+                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, gear, gear profiles, brews, and your profile (display name and currency).</p>
                 <button className="button button-outline settings-export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
               </section>
               {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
@@ -997,7 +997,7 @@ function BrewDetails({
         </div>
       </section>
       <section className="brew-detail-section">
-        <div className="eyebrow">EQUIPMENT PROFILE</div>
+        <div className="eyebrow">GEAR PROFILE</div>
         <h3>{profile?.name ?? 'Profile unavailable'}</h3>
         <div className="gear-tags">{gear.map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div>
       </section>
@@ -1044,7 +1044,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 
 function modalTitle(modal: Exclude<Modal, null>, equipmentKind: EquipmentKind) {
   if (modal === 'equipment') return `Add ${equipmentKind.toLowerCase()}`
-  return ({ brew: 'Brew', coffee: 'Add coffee bag', water: 'Add water', recipe: 'Add recipe', profile: 'Equipment profile', settings: 'Settings' })[modal]
+  return ({ brew: 'Brew', coffee: 'Add coffee bag', water: 'Add water', recipe: 'Add recipe', profile: 'Gear profile', settings: 'Settings' })[modal]
 }
 
 function App() {

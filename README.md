@@ -1,6 +1,6 @@
 # Cofger
 
-Cofger means coffee logger: a minimal, mobile-first journal for recording coffee bags, water, recipes, equipment setups, and home brews.
+Cofger means coffee logger: a minimal, mobile-first journal for recording coffee bags, water, recipes, gear setups, and home brews.
 
 ## Local development
 
@@ -40,7 +40,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 
 ## Journal features
 
-- Track equipment, profile, recipe, water, and coffee-bag setup progress before brewing.
+- Track gear, profile, recipe, water, and coffee-bag setup progress before brewing.
 - Manage water on its own tab, recorded by name or kind.
 - Set a display name and journal currency in settings; new journals default to SGD.
 - Add coffee bags with derived cost per gram.
@@ -48,6 +48,6 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Add gear in category-specific forms; saved brew methods populate recipe choices.
 - Create profiles by selecting one grinder, brew method, kettle, and scale from saved gear.
 - Keep recipes on their own page, including step-by-step brew commands.
-- Log a brew from a coffee bag, with the last-used water, recipe, and equipment profile selected by default.
+- Log a brew from a coffee bag, with the last-used water, recipe, and gear profile selected by default.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
 - Export the journal as a ZIP containing related CSV files.
