@@ -293,7 +293,7 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-export { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid #bbb; }
 .settings-export h3 { margin: 0; font-size: 13px; }
 .settings-export p { margin: 0; color: #555; font-size: 11px; line-height: 1.45; }
-.settings-export .export-button { justify-self: start; }
+.settings-export-button { justify-self: start; min-width: max-content; white-space: nowrap; }
 .settings-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 7px; color: #677661; background: #f0f3ed; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }

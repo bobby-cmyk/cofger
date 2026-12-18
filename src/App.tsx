@@ -884,7 +884,7 @@ function JournalApp({
               <section aria-labelledby="settings-export-title" className="settings-export">
                 <h3 id="settings-export-title">Export journal</h3>
                 <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, equipment, equipment profiles, brews, and your profile (display name and currency).</p>
-                <button className="export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
+                <button className="button button-outline settings-export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
               </section>
               {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
               <button
