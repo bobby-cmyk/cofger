@@ -666,7 +666,6 @@ function JournalApp({
               </>
             ) : (
               <>
-                <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {completedSetupSteps < setupSteps.length && <section aria-labelledby="setup-progress-title" className="setup-progress">
                   <div className="setup-progress-heading">
                     <div>
@@ -701,6 +700,7 @@ function JournalApp({
                     ))}
                   </div>
                 </section>}
+                <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {data.beans.length ? <div className="coffee-grid">
                   {data.beans.map((bean) => <CoffeeCard bean={bean} currency={data.currency} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
                   <button className="add-coffee-card" onClick={() => openModal('coffee')} type="button"><strong>+ Add bag</strong></button>
