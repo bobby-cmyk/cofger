@@ -290,7 +290,12 @@ function JournalApp({
   const defaultBrewDose = previousBrew?.beansG > 0 ? previousBrew.beansG : 15
   const defaultBrewWater = previousBrew?.waterG > 0 ? previousBrew.waterG : 250
   const defaultBrewTemperature = previousBrew?.temperatureC ?? 93
-  const defaultBrewDrawdown = previousBrew?.drawdownSeconds || ''
+  const defaultBrewDrawdownMinutes = previousBrew?.drawdownSeconds
+    ? Math.floor(previousBrew.drawdownSeconds / 60)
+    : ''
+  const defaultBrewDrawdownSeconds = previousBrew?.drawdownSeconds
+    ? previousBrew.drawdownSeconds % 60
+    : ''
   const defaultBrewGrindSize = previousBrew?.grindSize ?? ''
   const defaultWaterId = [previousBrew?.waterId, data.lastUsedWaterId, data.waters[0]?.id]
     .find((id): id is string => Boolean(id && watersById.has(id))) ?? ''
@@ -496,7 +501,7 @@ function JournalApp({
       beansG: Number(form.get('beansG')),
       waterG: Number(form.get('waterG')),
       temperatureC: Number(form.get('temperatureC') || 0),
-      drawdownSeconds: Number(form.get('drawdownSeconds') || 0),
+      drawdownSeconds: Number(form.get('drawdownMinutes') || 0) * 60 + Number(form.get('drawdownSeconds') || 0),
       grindSize: String(form.get('grindSize') ?? '').trim(),
       notes: brewNotes,
       comments: String(form.get('comments') ?? '').trim(),
@@ -819,7 +824,13 @@ function JournalApp({
                 <div className="ratio-preview"><span>BREW RATIO</span><strong>1 : {brewDose > 0 ? (brewWater / brewDose).toFixed(1) : '—'}</strong><small>Water to coffee</small></div>
                 <div className="form-row two-col">
                   <Field label="Water temperature" unit="°C"><input defaultValue={defaultBrewTemperature} min="0" max="100" name="temperatureC" step="0.5" type="number" /></Field>
-                  <Field label="Drawdown" unit="sec"><input defaultValue={defaultBrewDrawdown} min="0" name="drawdownSeconds" placeholder="e.g. 180" type="number" /></Field>
+                  <div className="field">
+                    <span className="field-label">Drawdown</span>
+                    <div className="form-row two-col drawdown-fields">
+                      <Field label="Minutes" unit="min"><input defaultValue={defaultBrewDrawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" /></Field>
+                      <Field label="Seconds" unit="sec"><input defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" /></Field>
+                    </div>
+                  </div>
                 </div>
                 <Field label="Grind setting" hint="Use the scale for your grinder"><input defaultValue={defaultBrewGrindSize} name="grindSize" placeholder="e.g. 24 clicks" /></Field>
               </section>
