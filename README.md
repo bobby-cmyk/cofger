@@ -24,6 +24,8 @@ Sign-in is bypassed only in the local Wrangler command: enter any valid email ad
 
 For a step-by-step setup, including D1 creation, Git-based Pages deployment, Resend configuration, and production checks, see [HOSTING.md](./HOSTING.md).
 
+For the technology stack, architecture diagrams, and user flow, see [docs/architecture.md](./docs/architecture.md).
+
 1. Authenticate Wrangler with `npx wrangler login`.
 2. Create a D1 database with `npm run db:create`.
 3. Replace the placeholder `database_id` in `wrangler.jsonc` with the ID returned by Cloudflare.
@@ -42,11 +44,11 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 
 - Track gear, profile, recipe, water, and coffee-bag setup progress before brewing.
 - Manage water on its own tab, recorded by name or kind.
-- Set a display name and journal currency in settings; new journals default to SGD.
+- Set a display name, temperature units, and journal currency in settings; new journals default to Celsius and SGD.
 - Add coffee bags with derived cost per gram.
 - Open a coffee bag to see its complete origin, elevation, process, varietals, storage, and connected brew history.
-- Add gear in category-specific forms; saved brew methods populate recipe choices.
-- Create profiles by selecting one grinder, brew method, kettle, and scale from saved gear.
+- Add gear with purchase prices and dates; saved brewers populate recipe choices.
+- Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
 - Keep recipes on their own page, including step-by-step brew commands.
 - Log a brew from a coffee bag, with the last-used water, recipe, and gear profile selected by default.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
