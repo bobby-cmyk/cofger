@@ -286,9 +286,10 @@ h1, h2, h3, p { margin-top: 0; }
 .wheel-category { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: #697264; font-size: 8px; font-weight: 600; }
 .wheel-dot { width: 7px; height: 7px; border-radius: 50%; }
 .wheel-notes { display: flex; flex-wrap: wrap; gap: 4px; }
-.note-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 3px 6px; border: 1px solid #eceee8; border-radius: 5px; color: #81877d; background: #fbfcfa; font-size: 8px; }
+.note-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--note-color) 45%, white); border-radius: 5px; color: #81877d; background: color-mix(in srgb, var(--note-color) 8%, white); font-size: 8px; }
+.note-chip::before { width: 5px; height: 5px; border-radius: 50%; background-color: var(--note-color); content: ''; }
 .note-chip:hover { border-color: var(--note-color); }
-.note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 20%, white); }
+.note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 35%, white); }
 .form-hint { margin: -2px 0 0; color: #999e94; font-size: 9px; line-height: 1.5; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #eceee7; }
 .settings-export { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid #bbb; }
@@ -593,16 +594,14 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .recipe-instructions > strong { color: #111; font-size: 12px; font-weight: 600; }
 .brew-row-main { grid-template-columns: 50px minmax(140px, 1.5fr) 70px minmax(120px, 1.1fr) 45px; }
 .water-list { grid-template-columns: 1fr; }
-.wheel-dot { display: none; }
 .add-coffee-card { font-size: 13px; }
 .field input, .field select, .field textarea { border-color: #111; }
 .modal-backdrop { background: rgba(0, 0, 0, .35) !important; }
 .modal, .modal-body, .coffee-card, .panel, .bean-detail-card, .auth-card, .mobile-nav, .topbar, .sidebar { background-color: #fff !important; background-image: none !important; }
 .button-dark, .nav-item.active, .toast { color: #fff !important; background-color: #111 !important; }
-.note-chip.selected { color: #fff !important; background-color: #111 !important; }
+.note-chip.selected { border-color: var(--note-color); color: #111 !important; background-color: color-mix(in srgb, var(--note-color) 35%, white) !important; }
 .app-shell *, .auth-page * { color: #111 !important; background-image: none !important; }
 .button-dark, .nav-item.active, .toast, .toast * { color: #fff !important; }
-.note-chip.selected { color: #fff !important; }
 
 @media (max-width: 760px) {
   .sidebar { display: none; }
