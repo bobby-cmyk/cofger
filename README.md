@@ -4,18 +4,21 @@ Cofger means coffee logger: a minimal, mobile-first journal for recording coffee
 
 ## Local development
 
+Requirements: Node.js and npm.
+
+From the project directory, install dependencies, create the local D1 schema, and start the app:
+
 ```sh
 npm install
-```
-
-Initialize the local D1 database and start the app:
-
-```sh
 npm run db:migrate:local
 npm run dev
 ```
 
-The app runs at `http://127.0.0.1:5173`. Vite proxies `/api` requests to the local Cloudflare Pages Functions runtime. In local development, enter any valid email address to open a local journal; no email is sent. This bypass is bound only to the local Wrangler command. Deployed sign-in continues to require a Resend API key and verified sender.
+Open `http://127.0.0.1:5173`. The Vite frontend proxies `/api` requests to the local Cloudflare Pages Functions runtime on port `8788`.
+
+Local development uses Wrangler's D1 emulator, backed by a local SQLite database. Its state is kept in the ignored `.wrangler/` directory, separate from any Cloudflare database, and persists across app restarts. Removing `.wrangler/` deletes the local database.
+
+Sign-in is bypassed only in the local Wrangler command: enter any valid email address to create a local session. No email is sent, and no Resend credentials are needed. Production sign-in still requires `RESEND_API_KEY`, `EMAIL_FROM`, and a verified sender. Press `Ctrl+C` in the terminal to stop the development servers.
 
 ## Cloudflare deployment
 
