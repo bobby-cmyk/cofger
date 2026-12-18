@@ -857,9 +857,15 @@ function JournalApp({
                   <Field label="Water temperature" unit="°C"><input defaultValue={defaultBrewTemperature} min="0" max="100" name="temperatureC" step="0.5" type="number" /></Field>
                   <div className="field">
                     <span className="field-label">Drawdown</span>
-                    <div className="form-row two-col drawdown-fields">
-                      <Field label="Minutes" unit="min"><input defaultValue={defaultBrewDrawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" /></Field>
-                      <Field label="Seconds" unit="sec"><input defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" /></Field>
+                    <div className="drawdown-fields">
+                      <label className="drawdown-input">
+                        <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
+                        <span aria-hidden="true">min</span>
+                      </label>
+                      <label className="drawdown-input">
+                        <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
+                        <span aria-hidden="true">sec</span>
+                      </label>
                     </div>
                   </div>
                 </div>
