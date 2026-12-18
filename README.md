@@ -1,0 +1,49 @@
+# Stillroom
+
+A minimal, mobile-first coffee journal for recording coffee bags, water, recipes, equipment setups, and home brews.
+
+## Local development
+
+```sh
+npm install
+```
+
+Initialize the local D1 database and start the app:
+
+```sh
+npm run db:migrate:local
+npm run dev
+```
+
+The app runs at `http://127.0.0.1:5173`. Vite proxies `/api` requests to the local Cloudflare Pages Functions runtime. In local development, enter any valid email address to open a local journal; no email is sent. This bypass is bound only to the local Wrangler command. Deployed sign-in continues to require a Resend API key and verified sender.
+
+## Cloudflare deployment
+
+For a step-by-step setup, including D1 creation, Git-based Pages deployment, Resend configuration, and production checks, see [HOSTING.md](./HOSTING.md).
+
+1. Authenticate Wrangler with `npx wrangler login`.
+2. Create a D1 database with `npm run db:create`.
+3. Replace the placeholder `database_id` in `wrangler.jsonc` with the ID returned by Cloudflare.
+4. Apply the schema with `npm run db:migrate:remote`.
+5. Create a Pages project named `stillroom`, or connect this repository to a Pages project with build command `npm run build` and output directory `dist`.
+6. In the Pages project settings, add `APP_ORIGIN` as the exact HTTPS origin for your deployed site, add `EMAIL_FROM` as a sender address verified with Resend, and add `RESEND_API_KEY` as a secret.
+7. Deploy with `npm run deploy` or use the connected Pages build.
+
+The Wrangler configuration binds the Pages Functions to D1. The API stores each user's journal as one JSON document in D1; authentication tokens and session tokens are stored only as SHA-256 hashes. Magic links expire after 15 minutes, are single-use, and create an HttpOnly, SameSite=Lax session cookie that expires after 30 days. Sign-in link requests are limited to three per email address per 15 minutes.
+
+On first sign-in, if this browser has a local journal and the cloud account does not yet have one, Stillroom asks whether to import it or start fresh. The browser copy is cleared only after the selected data is successfully saved to the cloud.
+
+The current free tiers should cover a small personal journal: Cloudflare D1's Workers Free plan lists 5 million rows read per day, 100,000 rows written per day, and 5 GB of total storage; Resend Free lists 3,000 transactional emails per month with a 100-email daily limit. [Check current D1 limits](https://developers.cloudflare.com/d1/platform/pricing/) and [Resend pricing](https://resend.com/pricing), since quotas can change and requests stop working when free limits are reached.
+
+## Journal features
+
+- Track equipment, profile, recipe, water, and coffee-bag setup progress before brewing.
+- Manage water on its own tab, recorded by name or kind.
+- Add coffee bags with derived cost per gram.
+- Open a coffee bag to see its complete origin, elevation, process, varietals, storage, and connected brew history.
+- Add gear in category-specific forms; saved brew methods populate recipe choices.
+- Create profiles by selecting one grinder, brew method, kettle, and scale from saved gear.
+- Keep recipes on their own page, including step-by-step brew commands.
+- Log a brew from a coffee bag, with the last-used water, recipe, and equipment profile selected by default.
+- Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
+- Export the journal as a ZIP containing related CSV files.
