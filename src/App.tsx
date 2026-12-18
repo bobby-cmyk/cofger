@@ -827,11 +827,11 @@ function JournalApp({
                   <p>Add the details that change from cup to cup.</p>
                 </div>
                 <div className="field"><label className="field-label">Tasting wheel <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
+                <Field label="Notes"><textarea name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
                 <div className="form-row two-col">
                   <Field label="Rating"><select defaultValue="0" name="rating"><option value="0">Not rated</option>{[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{'★'.repeat(rating)}{`  ${rating} / 5`}</option>)}</select></Field>
                   <Field label="Next time, I’ll..."><input name="nextSteps" placeholder="Try a finer grind..." /></Field>
                 </div>
-                <Field label="Notes"><textarea name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
               </section>
               <FormActions onCancel={() => setModal(null)} submitLabel="Save brew" />
             </form>
