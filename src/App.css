@@ -270,6 +270,12 @@ h1, h2, h3, p { margin-top: 0; }
 .two-col { grid-template-columns: 1fr 1fr; }
 .field { position: relative; display: grid; min-width: 0; gap: 6px; }
 .field-label { display: flex; align-items: baseline; gap: 7px; color: #5f685b; font-size: 9px; font-weight: 600; }
+.rating-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rating-field legend { margin-bottom: 6px; }
+.rating-stars { display: flex; min-height: 36px; align-items: center; gap: 4px; }
+.rating-star { position: relative; display: grid; min-width: 30px; min-height: 30px; place-items: center; color: #b98542; cursor: pointer; }
+.rating-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rating-star:focus-within { outline: 2px solid #aab9a3; outline-offset: 1px; border-radius: 4px; }
 .field-hint { color: #a2a69d; font-size: 8px; font-weight: 400; }
 .field-unit { margin-left: auto; color: #a0a49a; font-size: 8px; font-weight: 400; }
 .field input, .field select, .field textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid #e5e7df; border-radius: 6px; outline: 0; color: #51594d; background: #fff; font-size: 10px; }

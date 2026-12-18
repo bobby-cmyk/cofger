@@ -200,6 +200,7 @@ function JournalApp({
   const [viewBrewId, setViewBrewId] = useState<string | null>(null)
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
   const [brewNotes, setBrewNotes] = useState<string[]>([])
+  const [brewRating, setBrewRating] = useState(0)
   const [toast, setToast] = useState('')
   const [brewDose, setBrewDose] = useState(15)
   const [brewWater, setBrewWater] = useState(250)
@@ -308,6 +309,7 @@ function JournalApp({
 
   const openModal = (next: Modal) => {
     setBrewNotes([])
+    setBrewRating(0)
     setBrewDose(next === 'brew' ? defaultBrewDose : 15)
     setBrewWater(next === 'brew' ? defaultBrewWater : 250)
     setModal(next)
@@ -829,7 +831,24 @@ function JournalApp({
                 <div className="field"><label className="field-label">Tasting wheel <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
                 <Field label="Notes"><textarea name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
                 <div className="form-row two-col">
-                  <Field label="Rating"><select defaultValue="0" name="rating"><option value="0">Not rated</option>{[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{'★'.repeat(rating)}{`  ${rating} / 5`}</option>)}</select></Field>
+                  <fieldset className="rating-field">
+                    <legend className="field-label">Rating</legend>
+                    <div className="rating-stars">
+                      {[1, 2, 3, 4, 5].map((rating) => (
+                        <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
+                          <input
+                            aria-label={`${rating} star${rating === 1 ? '' : 's'}`}
+                            checked={brewRating === rating}
+                            name="rating"
+                            onChange={() => setBrewRating(rating)}
+                            type="radio"
+                            value={rating}
+                          />
+                          <Star aria-hidden="true" fill={rating <= brewRating ? 'currentColor' : 'none'} size={21} />
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                   <Field label="Next time, I’ll..."><input name="nextSteps" placeholder="Try a finer grind..." /></Field>
                 </div>
               </section>
