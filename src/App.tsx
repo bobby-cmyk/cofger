@@ -491,6 +491,7 @@ function JournalApp({
   const saveBrew = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const grindSetting = String(form.get('grindSize') ?? '').trim()
     const brew: Brew = {
       id: uid(),
       brewedAt: String(form.get('brewedAt')),
@@ -502,7 +503,7 @@ function JournalApp({
       waterG: Number(form.get('waterG')),
       temperatureC: Number(form.get('temperatureC') || 0),
       drawdownSeconds: Number(form.get('drawdownMinutes') || 0) * 60 + Number(form.get('drawdownSeconds') || 0),
-      grindSize: String(form.get('grindSize') ?? '').trim(),
+      grindSize: grindSetting ? Number(grindSetting) : null,
       notes: brewNotes,
       comments: String(form.get('comments') ?? '').trim(),
       rating: Number(form.get('rating') || 0),
@@ -832,7 +833,7 @@ function JournalApp({
                     </div>
                   </div>
                 </div>
-                <Field label="Grind setting" hint="Use the scale for your grinder"><input defaultValue={defaultBrewGrindSize} name="grindSize" placeholder="e.g. 24 clicks" /></Field>
+                <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} min="0" name="grindSize" placeholder="e.g. 24" step="any" type="number" /></Field>
               </section>
               <section aria-label="Details for this brew" className="brew-form-section">
                 <div className="brew-form-section-heading">
@@ -1035,7 +1036,7 @@ function BrewDetails({
           <DetailItem label="Ratio" value={`1 : ${brew.beansG ? (brew.waterG / brew.beansG).toFixed(1) : '—'}`} />
           <DetailItem label="Temperature" value={brew.temperatureC ? `${brew.temperatureC} °C` : ''} />
           <DetailItem label="Drawdown" value={brew.drawdownSeconds ? `${Math.floor(brew.drawdownSeconds / 60)}:${String(brew.drawdownSeconds % 60).padStart(2, '0')}` : ''} />
-          <DetailItem label="Grind setting" value={brew.grindSize} />
+          <DetailItem label="Grind setting" value={brew.grindSize === null ? '' : String(brew.grindSize)} />
           <DetailItem label="Water used" value={water?.name ?? ''} />
           <DetailItem label="Coffee bag" value={bean ? `${bean.name} · ${bean.roaster}` : ''} />
         </div>
