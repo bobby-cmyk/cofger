@@ -64,6 +64,7 @@ function isAppData(value: unknown): value is AppData {
   if (!isRecord(value)) return false
   return (
     typeof value.currency === 'string' &&
+    typeof value.displayName === 'string' &&
     ['beans', 'waters', 'recipes', 'equipment', 'profiles', 'brews'].every((key) => Array.isArray(value[key])) &&
     ['lastUsedRecipeId', 'lastUsedProfileId', 'lastUsedBeanId', 'lastUsedWaterId'].every(
       (key) => typeof value[key] === 'string',

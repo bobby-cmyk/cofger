@@ -39,6 +39,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 
 - Track equipment, profile, recipe, water, and coffee-bag setup progress before brewing.
 - Manage water on its own tab, recorded by name or kind.
+- Set a display name and journal currency in settings; new journals default to SGD.
 - Add coffee bags with derived cost per gram.
 - Open a coffee bag to see its complete origin, elevation, process, varietals, storage, and connected brew history.
 - Add gear in category-specific forms; saved brew methods populate recipe choices.

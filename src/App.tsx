@@ -514,7 +514,7 @@ function JournalApp({
         'equipment.csv': { rows: data.equipment, headers: ['id', 'type', 'name', 'price', 'purchasedAt'] },
         'equipment-profiles.csv': { rows: data.profiles, headers: ['id', 'name', 'equipmentIds'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
-        'profile.csv': { rows: [{ currency: data.currency }], headers: ['currency'] },
+        'profile.csv': { rows: [{ displayName: data.displayName, currency: data.currency }], headers: ['displayName', 'currency'] },
       }
       for (const [fileName, dataset] of Object.entries(datasets)) zip.file(fileName, createCsv(dataset.rows, dataset.headers))
       const blob = await zip.generateAsync({ type: 'blob' })
@@ -534,13 +534,15 @@ function JournalApp({
     }
   }
 
-  const updateCurrency = (event: FormEvent<HTMLFormElement>) => {
+  const updatePreferences = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const currency = String(new FormData(event.currentTarget).get('currency'))
+    const formData = new FormData(event.currentTarget)
+    const currency = String(formData.get('currency'))
+    const displayName = String(formData.get('displayName') ?? '').trim()
     const hasEntries = data.beans.length > 0 || data.equipment.some((item) => item.price != null)
     if (hasEntries && currency !== data.currency && !window.confirm('Existing prices will not be converted. Continue with the new display currency?')) return
-    setData((current) => ({ ...current, currency }))
-    pushToast('Currency preference updated')
+    setData((current) => ({ ...current, currency, displayName }))
+    pushToast('Preferences updated')
   }
 
   const deleteBrew = (id: string) => {
@@ -602,6 +604,10 @@ function JournalApp({
 
       <main className="main-panel">
         <header className="topbar">
+          <div className="topbar-brand">
+            <strong className="topbar-brand-name">cofger</strong>
+            <span className="topbar-greeting">{data.displayName.trim() ? `Hi, ${data.displayName.trim()}` : 'Hi'}</span>
+          </div>
           <div className="topbar-actions">
             <button className="export-button" onClick={() => void exportData()} type="button">Export</button>
             <button className="settings-button" onClick={() => openModal('settings')} type="button">Settings</button>
@@ -871,7 +877,8 @@ function JournalApp({
           )}
 
           {modal === 'settings' && (
-            <form className="form-grid" onSubmit={updateCurrency}>
+            <form className="form-grid" onSubmit={updatePreferences}>
+              <Field label="Display name"><input autoComplete="nickname" defaultValue={data.displayName} maxLength={40} name="displayName" placeholder="How should we greet you?" /></Field>
               <Field label="Journal currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
               <p className="form-hint">Changing currency won’t convert existing values.</p>
               <FormActions onCancel={() => setModal(null)} submitLabel="Save preferences" />

@@ -65,6 +65,7 @@ export type Brew = {
 
 export type AppData = {
   currency: string
+  displayName: string
   beans: CoffeeBean[]
   waters: WaterProduct[]
   recipes: Recipe[]
@@ -79,7 +80,8 @@ export type AppData = {
 
 export function initialData(): AppData {
   return {
-    currency: 'USD',
+    currency: 'SGD',
+    displayName: '',
     beans: [],
     waters: [],
     recipes: [],
