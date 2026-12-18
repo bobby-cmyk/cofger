@@ -100,10 +100,15 @@ h1, h2, h3, p { margin-top: 0; }
 .brew-tasting span, .tasting-preview span { overflow: hidden; padding: 4px 6px; border-radius: 4px; color: #78816f; background: #f2f4ee; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .brew-rating { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: #bb8b4e; font-size: 10px; }
 .brew-rating svg { color: #c99a58; }
-.row-delete { opacity: 0; }
-.brew-row:hover .row-delete, .row-delete:focus-visible { opacity: 1; }
+.brew-row-actions { display: flex; align-items: center; gap: 4px; opacity: 0; }
+.brew-row:hover .brew-row-actions, .brew-row-actions:focus-within { opacity: 1; }
+.row-delete { opacity: 1; }
 .icon-button { display: grid; width: 25px; height: 25px; place-items: center; border: 0; border-radius: 5px; color: #a0a59a; background: transparent; }
 .icon-button:hover { color: #a85545; background: #fbefec; }
+.record-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.record-action { padding: 4px 2px; border: 0; color: #65715f; background: transparent; font-size: 9px; }
+.record-action:hover { text-decoration: underline; text-underline-offset: 2px; }
+.record-action-delete { color: #9c554b; }
 .bean-monogram { display: grid; flex: 0 0 auto; width: 34px; height: 34px; place-items: center; border-radius: 9px; }
 .bean-monogram.clay { color: #99684b; background: #f8ece2; }
 .bean-monogram.sage { color: #5d725a; background: #edf1e8; }
@@ -203,6 +208,7 @@ h1, h2, h3, p { margin-top: 0; }
 .water-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border-top: 1px solid #f0f1ec; }
 .water-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #6e9194; background: #edf3f2; }
 .water-row strong { color: #596256; font-size: 10px; font-weight: 600; }
+.water-row > strong { min-width: 0; flex: 1; }
 
 .setup-callout { display: flex; align-items: center; gap: 12px; margin: -5px 0 17px; padding: 13px 15px; border: 1px solid #e5e9df; border-radius: 8px; background: #f0f3ec; }
 .callout-icon { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; border-radius: 9px; color: #63725e; background: #e1e8dc; }
@@ -235,6 +241,7 @@ h1, h2, h3, p { margin-top: 0; }
 .recipe-instructions { margin-top: 15px; padding-top: 12px; border-top: 1px solid #eef0ea; }
 .recipe-instructions ol { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 18px; color: #626c5f; font-size: 9px; line-height: 1.5; }
 .recipe-instructions p { margin: 8px 0 0; font-size: 9px; }
+.recipe-card-actions { justify-content: flex-end; margin-top: 13px; padding-top: 10px; border-top: 1px solid #eef0ea; }
 .recipe-requirement { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 12px; border: 1px solid #e7eae2; border-radius: 7px; color: #879080; background: #f5f7f2; font-size: 9px; }
 .gear-inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gear-kind-panel { min-width: 0; padding: 15px 16px; }
@@ -244,7 +251,7 @@ h1, h2, h3, p { margin-top: 0; }
 .gear-kind-heading > div > small { color: #a1a59b; font-size: 8px; }
 .gear-kind-heading .round-link { width: 26px; height: 26px; }
 .gear-item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0 0; border-top: 1px solid #f0f1ec; }
-.gear-item-row > div { display: grid; min-width: 0; gap: 4px; }
+.gear-item-row > div:not(.record-actions) { display: grid; min-width: 0; gap: 4px; }
 .gear-item-row strong { overflow: hidden; color: #626b5e; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .gear-item-row small { color: #a1a59c; font-size: 8px; }
 .gear-item-row > span { flex: 0 0 auto; color: #798373; font-size: 9px; }
@@ -365,7 +372,7 @@ h1, h2, h3, p { margin-top: 0; }
   .brew-info > span { font-size: 7px; }
   .brew-ratio, .brew-tasting { display: none; }
   .brew-rating { font-size: 9px; }
-  .row-delete { opacity: 1; }
+  .brew-row-actions { opacity: 1; }
   .page-title-row { align-items: flex-start; }
   .page-title-row .button { align-self: flex-start; min-height: 33px; padding: 0 9px; font-size: 9px; }
   .page-title-row .button svg { width: 14px; }

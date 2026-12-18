@@ -20,6 +20,7 @@ import './App.css'
 
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
 type Modal = 'brew' | 'coffee' | 'water' | 'recipe' | 'equipment' | 'profile' | 'settings' | null
+type EditTarget = { kind: 'coffee' | 'water' | 'recipe' | 'equipment' | 'profile' | 'brew'; id: string }
 type EquipmentKind = 'Grinder' | 'Brew method' | 'Kettle' | 'Scale'
 type SetupStepId = 'equipment' | 'profile' | 'recipes' | 'water' | 'bags'
 const equipmentKinds: EquipmentKind[] = ['Grinder', 'Brew method', 'Kettle', 'Scale']
@@ -226,6 +227,7 @@ function JournalApp({
   const [data, setData] = useState<AppData>(initialJournal)
   const [activeSection, setActiveSection] = useState<Section>('coffee')
   const [modal, setModal] = useState<Modal>(null)
+  const [editingRecord, setEditingRecord] = useState<EditTarget | null>(null)
   const [selectedBeanId, setSelectedBeanId] = useState<string | null>(null)
   const [viewBrewId, setViewBrewId] = useState<string | null>(null)
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
@@ -290,7 +292,10 @@ function JournalApp({
   useEffect(() => {
     if (!modal) return
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setModal(null)
+      if (event.key === 'Escape') {
+        setModal(null)
+        setEditingRecord(null)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
@@ -301,6 +306,14 @@ function JournalApp({
   const recipesById = useMemo(() => new Map(data.recipes.map((recipe) => [recipe.id, recipe])), [data.recipes])
   const profilesById = useMemo(() => new Map(data.profiles.map((profile) => [profile.id, profile])), [data.profiles])
   const equipmentById = useMemo(() => new Map(data.equipment.map((item) => [item.id, item])), [data.equipment])
+  const editingBean = editingRecord?.kind === 'coffee' ? beansById.get(editingRecord.id) : undefined
+  const editingWater = editingRecord?.kind === 'water' ? watersById.get(editingRecord.id) : undefined
+  const editingRecipe = editingRecord?.kind === 'recipe' ? recipesById.get(editingRecord.id) : undefined
+  const editingEquipment = editingRecord?.kind === 'equipment' ? equipmentById.get(editingRecord.id) : undefined
+  const editingProfile = editingRecord?.kind === 'profile' ? profilesById.get(editingRecord.id) : undefined
+  const editingBrew = editingRecord?.kind === 'brew'
+    ? data.brews.find((brew) => brew.id === editingRecord.id)
+    : undefined
   const brewMethodItems = data.equipment.filter((item) => item.type === 'Brew method')
   const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
   const setupSteps = [
@@ -317,22 +330,25 @@ function JournalApp({
     [data.brews],
   )
   const previousBrew = sortedBrews[0]
-  const defaultBrewDose = previousBrew?.beansG > 0 ? previousBrew.beansG : 15
-  const defaultBrewWater = previousBrew?.waterG > 0 ? previousBrew.waterG : 250
-  const defaultBrewTemperature = previousBrew?.temperatureC ?? 93
-  const defaultBrewDrawdownMinutes = previousBrew?.drawdownSeconds
-    ? Math.floor(previousBrew.drawdownSeconds / 60)
+  const defaultBrew = editingBrew ?? previousBrew
+  const defaultBrewDose = defaultBrew?.beansG > 0 ? defaultBrew.beansG : 15
+  const defaultBrewWater = defaultBrew?.waterG > 0 ? defaultBrew.waterG : 250
+  const defaultBrewTemperature = defaultBrew?.temperatureC ?? 93
+  const defaultBrewDrawdownMinutes = defaultBrew?.drawdownSeconds
+    ? Math.floor(defaultBrew.drawdownSeconds / 60)
     : ''
-  const defaultBrewDrawdownSeconds = previousBrew?.drawdownSeconds
-    ? previousBrew.drawdownSeconds % 60
+  const defaultBrewDrawdownSeconds = defaultBrew?.drawdownSeconds
+    ? defaultBrew.drawdownSeconds % 60
     : ''
-  const defaultBrewGrindSize = previousBrew?.grindSize ?? ''
-  const defaultWaterId = [previousBrew?.waterId, data.lastUsedWaterId, data.waters[0]?.id]
+  const defaultBrewGrindSize = defaultBrew?.grindSize ?? ''
+  const defaultWaterId = [editingBrew?.waterId, previousBrew?.waterId, data.lastUsedWaterId, data.waters[0]?.id]
     .find((id): id is string => Boolean(id && watersById.has(id))) ?? ''
-  const defaultRecipeId = [previousBrew?.recipeId, data.lastUsedRecipeId, data.recipes[0]?.id]
+  const defaultRecipeId = [editingBrew?.recipeId, previousBrew?.recipeId, data.lastUsedRecipeId, data.recipes[0]?.id]
     .find((id): id is string => Boolean(id && recipesById.has(id))) ?? ''
-  const defaultProfileId = [previousBrew?.profileId, data.lastUsedProfileId, data.profiles[0]?.id]
+  const defaultProfileId = [editingBrew?.profileId, previousBrew?.profileId, data.lastUsedProfileId, data.profiles[0]?.id]
     .find((id): id is string => Boolean(id && profilesById.has(id))) ?? ''
+  const defaultBeanId = editingBrew?.beanId
+    ?? (data.lastUsedBeanId && beansById.has(data.lastUsedBeanId) ? data.lastUsedBeanId : data.beans[0]?.id)
   const selectedBean = selectedBeanId ? beansById.get(selectedBeanId) : undefined
   const selectedBeanBrews = selectedBean ? sortedBrews.filter((brew) => brew.beanId === selectedBean.id) : []
   const selectedBrew = viewBrewId ? data.brews.find((brew) => brew.id === viewBrewId) : undefined
@@ -342,12 +358,33 @@ function JournalApp({
     if (section === 'coffee') setSelectedBeanId(null)
   }
 
-  const openModal = (next: Modal) => {
-    setBrewNotes([])
-    setBrewRating(0)
-    setBrewDose(next === 'brew' ? defaultBrewDose : 15)
-    setBrewWater(next === 'brew' ? defaultBrewWater : 250)
+  const openModal = (next: Modal, edit?: EditTarget) => {
+    const brewToEdit = edit?.kind === 'brew' ? data.brews.find((brew) => brew.id === edit.id) : undefined
+    const brewDefaults = brewToEdit ?? previousBrew
+    setEditingRecord(edit ?? null)
+    setBrewNotes(brewToEdit?.notes ?? [])
+    setBrewRating(brewToEdit?.rating ?? 0)
+    setBrewDose(next === 'brew' && brewDefaults?.beansG > 0 ? brewDefaults.beansG : 15)
+    setBrewWater(next === 'brew' && brewDefaults?.waterG > 0 ? brewDefaults.waterG : 250)
     setModal(next)
+  }
+
+  const closeModal = () => {
+    setModal(null)
+    setEditingRecord(null)
+  }
+
+  const openEditModal = (record: EditTarget) => {
+    if (record.kind === 'equipment') {
+      const item = data.equipment.find((gear) => gear.id === record.id)
+      const kind = item && equipmentKinds.find((equipmentKind) => equipmentKind === item.type)
+      if (!kind) {
+        setToast('This gear item is no longer available.')
+        return
+      }
+      setSelectedEquipmentKind(kind)
+    }
+    openModal(record.kind, record)
   }
 
   const openEquipmentModal = (kind: EquipmentKind) => {
@@ -392,7 +429,7 @@ function JournalApp({
 
   const pushToast = (message: string) => {
     setToast(message)
-    setModal(null)
+    closeModal()
   }
 
   const openBrewForm = (beanId?: string) => {
@@ -417,8 +454,13 @@ function JournalApp({
   const saveBean = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (editingRecord?.kind === 'coffee' && !editingBean) {
+      setToast('This coffee bag is no longer available.')
+      return
+    }
+    const weightG = Number(form.get('weightG'))
     const bean: CoffeeBean = {
-      id: uid(),
+      id: editingBean?.id ?? uid(),
       name: String(form.get('name')).trim(),
       roaster: String(form.get('roaster')).trim(),
       origin: String(form.get('origin') ?? '').trim(),
@@ -429,16 +471,23 @@ function JournalApp({
       farm: String(form.get('farm') ?? '').trim(),
       remarks: String(form.get('remarks') ?? '').trim(),
       price: Number(form.get('price')),
-      weightG: Number(form.get('weightG')),
-      remainingG: Number(form.get('weightG')),
-      finished: false,
+      weightG,
+      remainingG: editingBean
+        ? editingBean.finished ? 0 : Math.max(0, Math.min(weightG, editingBean.remainingG))
+        : weightG,
+      finished: Boolean(editingBean?.finished),
       roastLevel: String(form.get('roastLevel') ?? ''),
       storage: String(form.get('storage') ?? '').trim(),
       purchasedAt: String(form.get('purchasedAt') ?? dateInputValue()),
-      color: beanColors[data.beans.length % beanColors.length],
+      color: editingBean?.color ?? beanColors[data.beans.length % beanColors.length],
     }
-    setData((current) => ({ ...current, beans: [bean, ...current.beans] }))
-    pushToast('Coffee added to your shelf')
+    setData((current) => ({
+      ...current,
+      beans: editingBean
+        ? current.beans.map((currentBean) => currentBean.id === bean.id ? bean : currentBean)
+        : [bean, ...current.beans],
+    }))
+    pushToast(editingBean ? 'Coffee bag updated' : 'Coffee added to your shelf')
   }
 
   const markBeanFinished = (beanId: string) => {
@@ -454,18 +503,32 @@ function JournalApp({
   const saveWater = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (editingRecord?.kind === 'water' && !editingWater) {
+      setToast('This water entry is no longer available.')
+      return
+    }
     const water: WaterProduct = {
-      id: uid(),
+      id: editingWater?.id ?? uid(),
       name: String(form.get('name')).trim(),
     }
-    setData((current) => ({ ...current, waters: [water, ...current.waters] }))
-    pushToast('Water added to your pantry')
+    setData((current) => ({
+      ...current,
+      waters: editingWater
+        ? current.waters.map((currentWater) => currentWater.id === water.id ? water : currentWater)
+        : [water, ...current.waters],
+    }))
+    pushToast(editingWater ? 'Water updated' : 'Water added to your pantry')
   }
 
   const saveRecipe = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const selectedMethod = brewMethodItems.find((item) => item.id === String(form.get('method')))
+    if (editingRecord?.kind === 'recipe' && !editingRecipe) {
+      setToast('This recipe is no longer available.')
+      return
+    }
+    const methodValue = String(form.get('method'))
+    const selectedMethod = brewMethodItems.find((item) => item.id === methodValue || item.name === methodValue)
     if (!selectedMethod) {
       setToast(brewMethodItems.length
         ? 'Choose a saved brew method.'
@@ -473,19 +536,28 @@ function JournalApp({
       return
     }
     const recipe: Recipe = {
-      id: uid(),
+      id: editingRecipe?.id ?? uid(),
       name: String(form.get('name')).trim(),
       method: selectedMethod.name,
       description: String(form.get('description') ?? '').trim(),
       instructions: String(form.get('instructions') ?? '').split('\n').map((step) => step.trim()).filter(Boolean),
     }
-    setData((current) => ({ ...current, recipes: [recipe, ...current.recipes] }))
-    pushToast('Recipe saved')
+    setData((current) => ({
+      ...current,
+      recipes: editingRecipe
+        ? current.recipes.map((currentRecipe) => currentRecipe.id === recipe.id ? recipe : currentRecipe)
+        : [recipe, ...current.recipes],
+    }))
+    pushToast(editingRecipe ? 'Recipe updated' : 'Recipe saved')
   }
 
   const saveEquipmentProfile = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (editingRecord?.kind === 'profile' && !editingProfile) {
+      setToast('This gear profile is no longer available.')
+      return
+    }
     const equipmentIds = equipmentKinds.map((type) => String(form.get(type) ?? ''))
     const selectedEquipment = equipmentIds.map((id) => data.equipment.find((item) => item.id === id))
     if (selectedEquipment.some((item, index) => !item || item.type !== equipmentKinds[index])) {
@@ -494,36 +566,51 @@ function JournalApp({
     }
     const items = selectedEquipment.filter((item): item is EquipmentItem => Boolean(item))
     const profile: EquipmentProfile = {
-      id: uid(),
+      id: editingProfile?.id ?? uid(),
       name: String(form.get('name')).trim(),
       equipmentIds: items.map((item) => item.id),
     }
     setData((current) => ({
       ...current,
-      profiles: [profile, ...current.profiles],
+      profiles: editingProfile
+        ? current.profiles.map((currentProfile) => currentProfile.id === profile.id ? profile : currentProfile)
+        : [profile, ...current.profiles],
     }))
-    pushToast('Gear profile created')
+    pushToast(editingProfile ? 'Gear profile updated' : 'Gear profile created')
   }
 
   const saveEquipmentItem = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (editingRecord?.kind === 'equipment' && !editingEquipment) {
+      setToast('This gear item is no longer available.')
+      return
+    }
     const item: EquipmentItem = {
-      id: uid(),
+      id: editingEquipment?.id ?? uid(),
       type: selectedEquipmentKind,
       name: String(form.get('name')).trim(),
       price: Number(form.get('price') || 0),
       purchasedAt: String(form.get('purchasedAt') || dateInputValue()),
     }
-    setData((current) => ({ ...current, equipment: [item, ...current.equipment] }))
-    pushToast(`${selectedEquipmentKind} added to your gear`)
+    setData((current) => ({
+      ...current,
+      equipment: editingEquipment
+        ? current.equipment.map((currentItem) => currentItem.id === item.id ? item : currentItem)
+        : [item, ...current.equipment],
+    }))
+    pushToast(editingEquipment ? `${selectedEquipmentKind} updated` : `${selectedEquipmentKind} added to your gear`)
   }
   const saveBrew = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (editingRecord?.kind === 'brew' && !editingBrew) {
+      setToast('This brew is no longer available.')
+      return
+    }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
     const brew: Brew = {
-      id: uid(),
+      id: editingBrew?.id ?? uid(),
       brewedAt: String(form.get('brewedAt')),
       beanId: String(form.get('beanId')),
       waterId: String(form.get('waterId')),
@@ -539,18 +626,30 @@ function JournalApp({
       rating: Number(form.get('rating') || 0),
       nextSteps: String(form.get('nextSteps') ?? '').trim(),
     }
-    setData((current) => ({
-      ...current,
-      beans: current.beans.map((bean) => bean.id === brew.beanId
-        ? { ...bean, remainingG: Math.max(0, bean.remainingG - brew.beansG) }
-        : bean),
-      brews: [brew, ...current.brews],
-      lastUsedRecipeId: brew.recipeId,
-      lastUsedProfileId: brew.profileId,
-      lastUsedBeanId: brew.beanId,
-      lastUsedWaterId: brew.waterId,
-    }))
-    pushToast('Brew saved to your journal')
+    setData((current) => {
+      const beans = current.beans.map((bean) => {
+        if (bean.finished) return bean
+        let remainingG = bean.remainingG
+        if (editingBrew?.beanId === bean.id) {
+          remainingG = Math.min(bean.weightG, remainingG + editingBrew.beansG)
+        }
+        if (brew.beanId === bean.id) remainingG = Math.max(0, remainingG - brew.beansG)
+        return remainingG === bean.remainingG ? bean : { ...bean, remainingG }
+      })
+      const brews = editingBrew
+        ? current.brews.map((currentBrew) => currentBrew.id === brew.id ? brew : currentBrew)
+        : [brew, ...current.brews]
+      return {
+        ...current,
+        beans,
+        brews,
+        lastUsedRecipeId: brew.recipeId,
+        lastUsedProfileId: brew.profileId,
+        lastUsedBeanId: brew.beanId,
+        lastUsedWaterId: brew.waterId,
+      }
+    })
+    pushToast(editingBrew ? 'Brew updated' : 'Brew saved to your journal')
   }
 
   const exportData = async () => {
@@ -595,10 +694,121 @@ function JournalApp({
   }
 
   const deleteBrew = (id: string) => {
+    const brew = data.brews.find((item) => item.id === id)
+    if (!brew) {
+      setToast('This brew is no longer available.')
+      return
+    }
     if (!window.confirm('Delete this brew from your journal?')) return
-    setData((current) => ({ ...current, brews: current.brews.filter((brew) => brew.id !== id) }))
+    setData((current) => ({
+      ...current,
+      beans: current.beans.map((bean) => bean.id === brew.beanId && !bean.finished
+        ? { ...bean, remainingG: Math.min(bean.weightG, bean.remainingG + brew.beansG) }
+        : bean),
+      brews: current.brews.filter((currentBrew) => currentBrew.id !== id),
+    }))
     setViewBrewId(null)
     setToast('Brew deleted')
+  }
+
+  const deleteBean = (id: string) => {
+    const bean = beansById.get(id)
+    if (!bean) {
+      setToast('This coffee bag is no longer available.')
+      return
+    }
+    const linkedBrews = data.brews.filter((brew) => brew.beanId === id).length
+    if (linkedBrews) {
+      setToast(`Delete its ${linkedBrews} brew${linkedBrews === 1 ? '' : 's'} before deleting this coffee bag.`)
+      return
+    }
+    if (!window.confirm(`Delete "${bean.name}" from your coffee bags?`)) return
+    setData((current) => ({
+      ...current,
+      beans: current.beans.filter((currentBean) => currentBean.id !== id),
+      lastUsedBeanId: current.lastUsedBeanId === id ? '' : current.lastUsedBeanId,
+    }))
+    if (selectedBeanId === id) setSelectedBeanId(null)
+    setToast('Coffee bag deleted')
+  }
+
+  const deleteWater = (id: string) => {
+    const water = watersById.get(id)
+    if (!water) {
+      setToast('This water entry is no longer available.')
+      return
+    }
+    const linkedBrews = data.brews.filter((brew) => brew.waterId === id).length
+    if (linkedBrews) {
+      setToast(`Delete its ${linkedBrews} brew${linkedBrews === 1 ? '' : 's'} before deleting this water entry.`)
+      return
+    }
+    if (!window.confirm(`Delete "${water.name}"?`)) return
+    setData((current) => ({
+      ...current,
+      waters: current.waters.filter((currentWater) => currentWater.id !== id),
+      lastUsedWaterId: current.lastUsedWaterId === id ? '' : current.lastUsedWaterId,
+    }))
+    setToast('Water deleted')
+  }
+
+  const deleteRecipe = (id: string) => {
+    const recipe = recipesById.get(id)
+    if (!recipe) {
+      setToast('This recipe is no longer available.')
+      return
+    }
+    const linkedBrews = data.brews.filter((brew) => brew.recipeId === id).length
+    if (linkedBrews) {
+      setToast(`Delete its ${linkedBrews} brew${linkedBrews === 1 ? '' : 's'} before deleting this recipe.`)
+      return
+    }
+    if (!window.confirm(`Delete "${recipe.name}"?`)) return
+    setData((current) => ({
+      ...current,
+      recipes: current.recipes.filter((currentRecipe) => currentRecipe.id !== id),
+      lastUsedRecipeId: current.lastUsedRecipeId === id ? '' : current.lastUsedRecipeId,
+    }))
+    setToast('Recipe deleted')
+  }
+
+  const deleteEquipmentItem = (id: string) => {
+    const item = equipmentById.get(id)
+    if (!item) {
+      setToast('This gear item is no longer available.')
+      return
+    }
+    const linkedProfiles = data.profiles.filter((profile) => profile.equipmentIds.includes(id)).length
+    if (linkedProfiles) {
+      setToast(`Remove this gear item from its ${linkedProfiles} profile${linkedProfiles === 1 ? '' : 's'} before deleting it.`)
+      return
+    }
+    if (!window.confirm(`Delete "${item.name}" from your gear?`)) return
+    setData((current) => ({
+      ...current,
+      equipment: current.equipment.filter((currentItem) => currentItem.id !== id),
+    }))
+    setToast('Gear item deleted')
+  }
+
+  const deleteProfile = (id: string) => {
+    const profile = profilesById.get(id)
+    if (!profile) {
+      setToast('This gear profile is no longer available.')
+      return
+    }
+    const linkedBrews = data.brews.filter((brew) => brew.profileId === id).length
+    if (linkedBrews) {
+      setToast(`Delete its ${linkedBrews} brew${linkedBrews === 1 ? '' : 's'} before deleting this gear profile.`)
+      return
+    }
+    if (!window.confirm(`Delete the "${profile.name}" gear profile?`)) return
+    setData((current) => ({
+      ...current,
+      profiles: current.profiles.filter((currentProfile) => currentProfile.id !== id),
+      lastUsedProfileId: current.lastUsedProfileId === id ? '' : current.lastUsedProfileId,
+    }))
+    setToast('Gear profile deleted')
   }
 
   const openBeanDetails = (beanId: string) => {
@@ -628,7 +838,10 @@ function JournalApp({
             </span>
             <span className="brew-rating"><Star size={14} fill="currentColor" /> {brew.rating ? brew.rating.toFixed(1) : '—'}</span>
           </button>
-          <button aria-label="Delete brew" className="icon-button row-delete" onClick={() => deleteBrew(brew.id)} type="button">×</button>
+          <div className="brew-row-actions">
+            <button aria-label="Edit brew" className="record-action" onClick={() => openEditModal({ kind: 'brew', id: brew.id })} type="button">Edit</button>
+            <button aria-label="Delete brew" className="icon-button row-delete" onClick={() => deleteBrew(brew.id)} type="button">×</button>
+          </div>
         </article>
       )
     })
@@ -685,6 +898,8 @@ function JournalApp({
                         </div>
                         <div className="bean-detail-actions">
                           {!selectedBean.finished && <button className="button button-outline" onClick={() => markBeanFinished(selectedBean.id)} type="button">Mark finished</button>}
+                          <button className="button button-outline" onClick={() => openEditModal({ kind: 'coffee', id: selectedBean.id })} type="button">Edit</button>
+                          <button className="button button-outline" onClick={() => deleteBean(selectedBean.id)} type="button">Delete</button>
                           <button className="button button-dark" onClick={() => openBrewForm(selectedBean.id)} type="button"><Plus size={16} /> Brew this bag</button>
                         </div>
                       </div>
@@ -767,7 +982,7 @@ function JournalApp({
             <PageTitle incomplete={!data.waters.length} title="Water" action={<button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>} />
             <section aria-label="Saved water" className="panel water-panel">
               <div className="water-list">
-                {data.waters.map((water) => <div className="water-row" key={water.id}><strong>{water.name}</strong></div>)}
+                {data.waters.map((water) => <div className="water-row" key={water.id}><strong>{water.name}</strong><div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'water', id: water.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteWater(water.id)} type="button">Delete</button></div></div>)}
                 {!data.waters.length && <EmptyState title="No water saved" text="Add water to use in a brew." />}
               </div>
             </section>
@@ -778,7 +993,7 @@ function JournalApp({
           <div className="page-content">
             <PageTitle incomplete={!data.recipes.length} title="Recipes" action={<button className="button button-dark" onClick={() => openModal('recipe')} type="button">Add recipe</button>} />
             <section className="recipe-grid">
-              {data.recipes.map((recipe) => <RecipeCard isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} recipe={recipe} />)}
+              {data.recipes.map((recipe) => <RecipeCard isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} onDelete={() => deleteRecipe(recipe.id)} onEdit={() => openEditModal({ kind: 'recipe', id: recipe.id })} recipe={recipe} />)}
               {!data.recipes.length && <div className="panel empty-panel"><EmptyState title="No recipes" text="Add a recipe before brewing." /><button className="button button-light" onClick={() => openModal('recipe')} type="button">Add recipe</button></div>}
             </section>
           </div>
@@ -792,14 +1007,14 @@ function JournalApp({
                 const items = data.equipment.filter((item) => item.type === kind)
                 return <div className="panel gear-kind-panel" key={kind}>
                   <div className="gear-kind-heading"><div><strong>{kind}{!items.length && <RequirementMark label={kind} />}</strong><small>{items.length}</small></div><button aria-label={`Add ${kind}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
-                  {items.map((item) => <div className="gear-item-row" key={item.id}><div><strong>{item.name}</strong><small>{item.purchasedAt ? `Purchased ${formatDate(item.purchasedAt)}` : 'Purchase date not set'}</small></div>{item.price ? <span>{formatCurrency(item.price, data.currency)}</span> : <span className="muted">—</span>}</div>)}
+                  {items.map((item) => <div className="gear-item-row" key={item.id}><div><strong>{item.name}</strong><small>{item.purchasedAt ? `Purchased ${formatDate(item.purchasedAt)}` : 'Purchase date not set'}</small></div><span className="gear-item-price">{item.price ? formatCurrency(item.price, data.currency) : '—'}</span><div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'equipment', id: item.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteEquipmentItem(item.id)} type="button">Delete</button></div></div>)}
                   {!items.length && <p className="gear-empty">None saved.</p>}
                 </div>
               })}
             </section>
             <section className="panel profile-section">
               <div className="panel-heading"><h2>Gear profiles{!data.profiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
-              {data.profiles.map((profile) => <div className="profile-card" key={profile.id}><div className="profile-card-heading"><strong>{profile.name}</strong>{profile.id === data.lastUsedProfileId && <span className="default-pill last-used-pill">Last used</span>}</div><div className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div></div>)}
+              {data.profiles.map((profile) => <div className="profile-card" key={profile.id}><div className="profile-card-heading"><strong>{profile.name}</strong>{profile.id === data.lastUsedProfileId && <span className="default-pill last-used-pill">Last used</span>}<div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'profile', id: profile.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteProfile(profile.id)} type="button">Delete</button></div></div><div className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div></div>)}
               {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
               {equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind)) && <p className="profile-requirement">Add one grinder, brew method, kettle, and scale.</p>}
             </section>
@@ -829,7 +1044,7 @@ function JournalApp({
       )}
 
       {modal && (
-        <ModalShell title={modalTitle(modal, selectedEquipmentKind)} onClose={() => setModal(null)}>
+        <ModalShell title={modalTitle(modal, selectedEquipmentKind, editingRecord !== null)} onClose={closeModal}>
           {modal === 'brew' && (
             <form className="form-grid brew-form" onSubmit={saveBrew}>
               <section aria-label="Usually prefilled brew settings" className="brew-form-section">
@@ -838,9 +1053,9 @@ function JournalApp({
                   <p>Defaults from your previous brew. Adjust if needed.</p>
                 </div>
                 <div className="form-row two-col">
-                  <Field label="Brew date"><input defaultValue={dateInputValue()} name="brewedAt" required type="date" /></Field>
+                  <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
                   <Field label="Coffee bag">
-                    {selectedBean ? <><input name="beanId" type="hidden" value={selectedBean.id} /><div className="locked-choice">{selectedBean.name} · {selectedBean.roaster}</div></> : <select defaultValue={data.lastUsedBeanId && beansById.has(data.lastUsedBeanId) ? data.lastUsedBeanId : data.beans[0]?.id} name="beanId" required>{data.beans.map((bean) => <option key={bean.id} value={bean.id}>{bean.name} — {bean.roaster}</option>)}</select>}
+                    {selectedBean && !editingBrew ? <><input name="beanId" type="hidden" value={selectedBean.id} /><div className="locked-choice">{selectedBean.name} · {selectedBean.roaster}</div></> : <select defaultValue={defaultBeanId} name="beanId" required>{data.beans.map((bean) => <option key={bean.id} value={bean.id}>{bean.name} — {bean.roaster}</option>)}</select>}
                   </Field>
                 </div>
                 <div className="form-row two-col">
@@ -877,7 +1092,7 @@ function JournalApp({
                   <p>Add the details that change from cup to cup.</p>
                 </div>
                 <div className="field"><label className="field-label">SCA descriptors <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
-                <Field label="Notes"><textarea name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
+                <Field label="Notes"><textarea defaultValue={editingBrew?.comments ?? ''} name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
                 <div className="form-row two-col">
                   <fieldset className="rating-field">
                     <legend className="field-label">Rating</legend>
@@ -897,62 +1112,62 @@ function JournalApp({
                       ))}
                     </div>
                   </fieldset>
-                  <Field label="Next time, I’ll..."><input name="nextSteps" placeholder="Try a finer grind..." /></Field>
+                  <Field label="Next time, I’ll..."><input defaultValue={editingBrew?.nextSteps ?? ''} name="nextSteps" placeholder="Try a finer grind..." /></Field>
                 </div>
               </section>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Save brew" />
+              <FormActions onCancel={closeModal} submitLabel={editingBrew ? 'Save changes' : 'Save brew'} />
             </form>
           )}
 
           {modal === 'coffee' && (
             <form className="form-grid" onSubmit={saveBean}>
-              <div className="form-row two-col"><Field label="Coffee name"><input autoFocus name="name" placeholder="e.g. La Esperanza" required /></Field><Field label="Roaster"><input name="roaster" placeholder="e.g. September Coffee" required /></Field></div>
-              <Field label="Country / region"><input name="origin" placeholder="Colombia · Huila · Pitalito" /></Field>
-              <div className="form-row two-col"><Field label="Price" unit={data.currency}><input min="0" name="price" placeholder="24.00" required step="0.01" type="number" /></Field><Field label="Bag weight" unit="g"><input min="1" name="weightG" placeholder="250" required type="number" /></Field></div>
-              <Field label="Tasting notes" hint="Separate with commas"><input name="notes" placeholder="Peach, jasmine, honey" /></Field>
-              <div className="form-row two-col"><Field label="Processing"><input name="process" placeholder="Washed" /></Field><Field label="Elevation" unit="masl"><input name="elevation" placeholder="1,700–1,900" /></Field></div>
-              <div className="form-row two-col"><Field label="Farm"><input name="farm" placeholder="Farm or producer" /></Field><Field label="Varietals" hint="Separate with commas"><input name="varietals" placeholder="Caturra, Bourbon" /></Field></div>
-              <div className="form-row two-col"><Field label="Roast level"><select name="roastLevel"><option value="">Choose roast</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field><Field label="Purchased on"><input defaultValue={dateInputValue()} name="purchasedAt" type="date" /></Field></div>
-              <Field label="Storage method"><input name="storage" placeholder="Airtight canister, freezer..." /></Field>
-              <Field label="Additional remarks"><textarea name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Add to shelf" />
+              <div className="form-row two-col"><Field label="Coffee name"><input autoFocus defaultValue={editingBean?.name ?? ''} name="name" placeholder="e.g. La Esperanza" required /></Field><Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} name="roaster" placeholder="e.g. September Coffee" required /></Field></div>
+              <Field label="Country / region"><input defaultValue={editingBean?.origin ?? ''} name="origin" placeholder="Colombia · Huila · Pitalito" /></Field>
+              <div className="form-row two-col"><Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? ''} min="0" name="price" placeholder="24.00" required step="0.01" type="number" /></Field><Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? ''} min="1" name="weightG" placeholder="250" required type="number" /></Field></div>
+              <Field label="Tasting notes" hint="Separate with commas"><input defaultValue={editingBean?.notes.join(', ') ?? ''} name="notes" placeholder="Peach, jasmine, honey" /></Field>
+              <div className="form-row two-col"><Field label="Processing"><input defaultValue={editingBean?.process ?? ''} name="process" placeholder="Washed" /></Field><Field label="Elevation" unit="masl"><input defaultValue={editingBean?.elevation ?? ''} name="elevation" placeholder="1,700–1,900" /></Field></div>
+              <div className="form-row two-col"><Field label="Farm"><input defaultValue={editingBean?.farm ?? ''} name="farm" placeholder="Farm or producer" /></Field><Field label="Varietals" hint="Separate with commas"><input defaultValue={editingBean?.varietals.join(', ') ?? ''} name="varietals" placeholder="Caturra, Bourbon" /></Field></div>
+              <div className="form-row two-col"><Field label="Roast level"><select defaultValue={editingBean?.roastLevel ?? ''} name="roastLevel"><option value="">Choose roast</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field><Field label="Purchased on"><input defaultValue={editingBean?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field></div>
+              <Field label="Storage method"><input defaultValue={editingBean?.storage ?? ''} name="storage" placeholder="Airtight canister, freezer..." /></Field>
+              <Field label="Additional remarks"><textarea defaultValue={editingBean?.remarks ?? ''} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
+              <FormActions onCancel={closeModal} submitLabel={editingBean ? 'Save changes' : 'Add to shelf'} />
             </form>
           )}
 
           {modal === 'water' && (
             <form className="form-grid" onSubmit={saveWater}>
-              <Field label="Water name / kind"><input autoFocus name="name" placeholder="e.g. Filtered tap water" required /></Field>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Add water" />
+              <Field label="Water name / kind"><input autoFocus defaultValue={editingWater?.name ?? ''} name="name" placeholder="e.g. Filtered tap water" required /></Field>
+              <FormActions onCancel={closeModal} submitLabel={editingWater ? 'Save changes' : 'Add water'} />
             </form>
           )}
 
           {modal === 'recipe' && (
             <form className="form-grid" onSubmit={saveRecipe}>
-              <Field label="Recipe name"><input autoFocus name="name" placeholder="My morning pour over" required /></Field>
+              <Field label="Recipe name"><input autoFocus defaultValue={editingRecipe?.name ?? ''} name="name" placeholder="My morning pour over" required /></Field>
               {brewMethodItems.length
-                ? <Field label="Brew method"><select defaultValue="" name="method" required><option disabled value="">Choose a saved brew method</option>{brewMethodItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                ? <Field label="Brew method"><select defaultValue={brewMethodItems.find((item) => item.name === editingRecipe?.method)?.id ?? ''} name="method" required><option disabled value="">Choose a saved brew method</option>{brewMethodItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
                 : <p className="form-hint">Add a brew method in Gear before creating a recipe.</p>}
-              <Field label="Description"><textarea name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
-              <Field label="Brew steps / commands" hint="One step per line"><textarea name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Save recipe" />
+              <Field label="Description"><textarea defaultValue={editingRecipe?.description ?? ''} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
+              <Field label="Brew steps / commands" hint="One step per line"><textarea defaultValue={editingRecipe?.instructions.join('\n') ?? ''} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
+              <FormActions onCancel={closeModal} submitLabel={editingRecipe ? 'Save changes' : 'Save recipe'} />
             </form>
           )}
 
           {modal === 'equipment' && (
             <form className="form-grid" onSubmit={saveEquipmentItem}>
-              <Field label={`${selectedEquipmentKind} name`}><input autoFocus name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
-              <div className="form-row two-col"><Field label="Purchase price" unit={data.currency}><input min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field><Field label="Purchased on"><input defaultValue={dateInputValue()} name="purchasedAt" type="date" /></Field></div>
+              <Field label={`${selectedEquipmentKind} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
+              <div className="form-row two-col"><Field label="Purchase price" unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field><Field label="Purchased on"><input defaultValue={editingEquipment?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field></div>
               <p className="form-hint">Gear profiles are built from your saved items.</p>
-              <FormActions onCancel={() => setModal(null)} submitLabel={`Add ${selectedEquipmentKind.toLowerCase()}`} />
+              <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${selectedEquipmentKind.toLowerCase()}`} />
             </form>
           )}
 
           {modal === 'profile' && (
             <form className="form-grid" onSubmit={saveEquipmentProfile}>
-              <Field label="Profile name"><input autoFocus name="name" placeholder="Everyday pour over" required /></Field>
-              {equipmentKinds.map((kind) => <Field key={kind} label={kind}><select defaultValue="" name={kind} required><option disabled value="">Choose your {kind.toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>)}
+              <Field label="Profile name"><input autoFocus defaultValue={editingProfile?.name ?? ''} name="name" placeholder="Everyday pour over" required /></Field>
+              {equipmentKinds.map((kind) => <Field key={kind} label={kind}><select defaultValue={editingProfile?.equipmentIds.find((id) => data.equipment.some((item) => item.id === id && item.type === kind)) ?? ''} name={kind} required><option disabled value="">Choose your {kind.toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>)}
               <p className="form-hint">A profile needs one saved grinder, brew method, kettle, and scale.</p>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Save profile" />
+              <FormActions onCancel={closeModal} submitLabel={editingProfile ? 'Save changes' : 'Save profile'} />
             </form>
           )}
 
@@ -961,7 +1176,7 @@ function JournalApp({
               <Field label="Display name"><input autoComplete="nickname" defaultValue={data.displayName} maxLength={40} name="displayName" placeholder="How should we greet you?" /></Field>
               <Field label="Journal currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
               <p className="form-hint">Changing currency won’t convert existing values.</p>
-              <FormActions onCancel={() => setModal(null)} submitLabel="Save preferences" />
+              <FormActions onCancel={closeModal} submitLabel="Save preferences" />
               <section aria-labelledby="settings-export-title" className="settings-export">
                 <h3 id="settings-export-title">Export journal</h3>
                 <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, gear, gear profiles, brews, and your profile (display name and currency).</p>
@@ -1024,7 +1239,17 @@ function DetailItem({ label, value }: { label: string; value: string }) {
   return <div className="bean-detail-item"><span>{label}</span><strong>{value || 'Not recorded'}</strong></div>
 }
 
-function RecipeCard({ recipe, isLastUsed }: { recipe: Recipe; isLastUsed: boolean }) {
+function RecipeCard({
+  recipe,
+  isLastUsed,
+  onEdit,
+  onDelete,
+}: {
+  recipe: Recipe
+  isLastUsed: boolean
+  onEdit: () => void
+  onDelete: () => void
+}) {
   return (
     <article className="panel recipe-card">
       <div className="recipe-card-top">{isLastUsed && <span className="default-pill">Last used</span>}</div>
@@ -1034,6 +1259,10 @@ function RecipeCard({ recipe, isLastUsed }: { recipe: Recipe; isLastUsed: boolea
       <div className="recipe-instructions">
         <strong>Steps</strong>
         {recipe.instructions.length ? <ol>{recipe.instructions.map((step, index) => <li key={`${recipe.id}-${index}`}>{step}</li>)}</ol> : <p className="muted">No brew steps added yet.</p>}
+      </div>
+      <div className="record-actions recipe-card-actions">
+        <button className="record-action" onClick={onEdit} type="button">Edit</button>
+        <button className="record-action record-action-delete" onClick={onDelete} type="button">Delete</button>
       </div>
     </article>
   )
@@ -1123,8 +1352,16 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
   )
 }
 
-function modalTitle(modal: Exclude<Modal, null>, equipmentKind: EquipmentKind) {
-  if (modal === 'equipment') return `Add ${equipmentKind.toLowerCase()}`
+function modalTitle(modal: Exclude<Modal, null>, equipmentKind: EquipmentKind, editing = false) {
+  if (modal === 'equipment') return `${editing ? 'Edit' : 'Add'} ${equipmentKind.toLowerCase()}`
+  if (editing) return ({
+    brew: 'Edit brew',
+    coffee: 'Edit coffee bag',
+    water: 'Edit water',
+    recipe: 'Edit recipe',
+    profile: 'Edit gear profile',
+    settings: 'Settings',
+  })[modal]
   return ({ brew: 'Brew', coffee: 'Add coffee bag', water: 'Add water', recipe: 'Add recipe', profile: 'Gear profile', settings: 'Settings' })[modal]
 }
 
