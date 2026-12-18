@@ -3,7 +3,10 @@ import JSZip from 'jszip'
 import {
   ArrowRight,
   Check,
+  Cog,
+  Funnel,
   Plus,
+  Scale,
   Star,
 } from 'lucide-react'
 import {
@@ -14,6 +17,7 @@ import {
   type EquipmentItem,
   type EquipmentProfile,
   type Recipe,
+  type TemperatureUnit,
   type WaterProduct,
 } from './model'
 import './App.css'
@@ -21,14 +25,37 @@ import './App.css'
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
 type Modal = 'brew' | 'coffee' | 'water' | 'recipe' | 'equipment' | 'profile' | 'settings' | null
 type EditTarget = { kind: 'coffee' | 'water' | 'recipe' | 'equipment' | 'profile' | 'brew'; id: string }
-type EquipmentKind = 'Grinder' | 'Brew method' | 'Kettle' | 'Scale'
+type DetailTarget = { kind: 'water' | 'recipe' | 'equipment' | 'profile'; id: string }
+type EquipmentKind = 'Brew method' | 'Kettle' | 'Grinder' | 'Scale'
 type SetupStepId = 'equipment' | 'profile' | 'recipes' | 'water' | 'bags'
-const equipmentKinds: EquipmentKind[] = ['Grinder', 'Brew method', 'Kettle', 'Scale']
+const equipmentKinds: EquipmentKind[] = ['Brew method', 'Kettle', 'Grinder', 'Scale']
+const equipmentLabels: Record<EquipmentKind, string> = {
+  'Brew method': 'Brewers',
+  Kettle: 'Kettles',
+  Grinder: 'Grinders',
+  Scale: 'Scales',
+}
+const equipmentIcons = {
+  'Brew method': Funnel,
+  Kettle: KettleIcon,
+  Grinder: Cog,
+  Scale,
+}
 const equipmentExamples: Record<EquipmentKind, string> = {
-  Grinder: 'e.g. Comandante C40',
   'Brew method': 'e.g. V60',
   Kettle: 'e.g. Hario Buono',
+  Grinder: 'e.g. Comandante C40',
   Scale: 'e.g. Acaia Lunar',
+}
+
+function KettleIcon({ size }: { size: number }) {
+  return (
+    <svg aria-hidden="true" fill="none" height={size} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width={size}>
+      <path d="M6 9h12v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V9Z" />
+      <path d="M18 11h1.5a2.5 2.5 0 0 1 0 5H18M6 11H4a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2M9 9V6h6v3M10 6V4h4v2" />
+      <path d="m18 10 3-3-1-3-3 4" />
+    </svg>
+  )
 }
 
 type JournalUser = { id: string; email: string }
@@ -60,11 +87,12 @@ function readData(): AppData {
     return {
       ...base,
       ...stored,
+      temperatureUnit: stored.temperatureUnit === 'F' ? 'F' : 'C',
       recipes: (stored.recipes ?? base.recipes).map((recipe) => ({
         ...recipe,
         instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
       })),
-      waters: (stored.waters ?? base.waters).map(({ id, name }) => ({ id, name })),
+      waters: (stored.waters ?? base.waters).map((water) => ({ ...water })),
       equipment: (stored.equipment ?? base.equipment).map((item) => ({
         ...item,
         type: item.type === 'Brewer' ? 'Brew method' : item.type,
@@ -95,6 +123,27 @@ function formatDate(value: string, options: Intl.DateTimeFormatOptions = { month
 function dateInputValue() {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function equipmentItemLabel(type: string) {
+  return type === 'Brew method' ? 'Brewer' : type
+}
+
+function celsiusToDisplay(value: number, unit: TemperatureUnit) {
+  const converted = unit === 'F' ? value * 9 / 5 + 32 : value
+  return unit === 'F' ? Math.round(converted) : Number(converted.toFixed(1))
+}
+
+function displayToCelsius(value: number, unit: TemperatureUnit) {
+  return Number((unit === 'F' ? (value - 32) * 5 / 9 : value).toFixed(1))
+}
+
+function formatTemperature(value: number, unit: TemperatureUnit) {
+  return `${celsiusToDisplay(value, unit)} °${unit}`
+}
+
+function recordAddedAt(existing?: { addedAt?: string }) {
+  return existing ? existing.addedAt : dateInputValue()
 }
 
 function uid() {
@@ -224,12 +273,17 @@ function JournalApp({
   onSignOut: () => Promise<void>
   syncWarning: string
 }) {
-  const [data, setData] = useState<AppData>(initialJournal)
+  const [data, setData] = useState<AppData>(() => ({
+    ...initialData(),
+    ...initialJournal,
+    temperatureUnit: initialJournal.temperatureUnit === 'F' ? 'F' : 'C',
+  }))
   const [activeSection, setActiveSection] = useState<Section>('coffee')
   const [modal, setModal] = useState<Modal>(null)
   const [editingRecord, setEditingRecord] = useState<EditTarget | null>(null)
   const [selectedBeanId, setSelectedBeanId] = useState<string | null>(null)
   const [viewBrewId, setViewBrewId] = useState<string | null>(null)
+  const [viewRecord, setViewRecord] = useState<DetailTarget | null>(null)
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
   const [brewNotes, setBrewNotes] = useState<string[]>([])
   const [brewRating, setBrewRating] = useState(0)
@@ -290,16 +344,18 @@ function JournalApp({
   }, [toast])
 
   useEffect(() => {
-    if (!modal) return
+    if (!modal && !viewBrewId && !viewRecord) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setModal(null)
         setEditingRecord(null)
+        setViewBrewId(null)
+        setViewRecord(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [modal])
+  }, [modal, viewBrewId, viewRecord])
 
   const beansById = useMemo(() => new Map(data.beans.map((bean) => [bean.id, bean])), [data.beans])
   const watersById = useMemo(() => new Map(data.waters.map((water) => [water.id, water])), [data.waters])
@@ -314,7 +370,7 @@ function JournalApp({
   const editingBrew = editingRecord?.kind === 'brew'
     ? data.brews.find((brew) => brew.id === editingRecord.id)
     : undefined
-  const brewMethodItems = data.equipment.filter((item) => item.type === 'Brew method')
+  const brewerItems = data.equipment.filter((item) => item.type === 'Brew method')
   const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
   const setupSteps = [
     { id: 'equipment' as const, label: 'Gear', complete: missingEquipmentKinds.length === 0, detail: `${equipmentKinds.length - missingEquipmentKinds.length}/${equipmentKinds.length} types` },
@@ -333,7 +389,9 @@ function JournalApp({
   const defaultBrew = editingBrew ?? previousBrew
   const defaultBrewDose = defaultBrew?.beansG > 0 ? defaultBrew.beansG : 15
   const defaultBrewWater = defaultBrew?.waterG > 0 ? defaultBrew.waterG : 250
-  const defaultBrewTemperature = defaultBrew?.temperatureC ?? 93
+  const defaultBrewTemperature = defaultBrew
+    ? defaultBrew.temperatureC ? celsiusToDisplay(defaultBrew.temperatureC, data.temperatureUnit) : ''
+    : celsiusToDisplay(93, data.temperatureUnit)
   const defaultBrewDrawdownMinutes = defaultBrew?.drawdownSeconds
     ? Math.floor(defaultBrew.drawdownSeconds / 60)
     : ''
@@ -352,15 +410,22 @@ function JournalApp({
   const selectedBean = selectedBeanId ? beansById.get(selectedBeanId) : undefined
   const selectedBeanBrews = selectedBean ? sortedBrews.filter((brew) => brew.beanId === selectedBean.id) : []
   const selectedBrew = viewBrewId ? data.brews.find((brew) => brew.id === viewBrewId) : undefined
+  const viewedWater = viewRecord?.kind === 'water' ? watersById.get(viewRecord.id) : undefined
+  const viewedRecipe = viewRecord?.kind === 'recipe' ? recipesById.get(viewRecord.id) : undefined
+  const viewedEquipment = viewRecord?.kind === 'equipment' ? equipmentById.get(viewRecord.id) : undefined
+  const viewedProfile = viewRecord?.kind === 'profile' ? profilesById.get(viewRecord.id) : undefined
   const changeSection = (section: Section) => {
     setActiveSection(section)
     setViewBrewId(null)
+    setViewRecord(null)
     if (section === 'coffee') setSelectedBeanId(null)
   }
 
   const openModal = (next: Modal, edit?: EditTarget) => {
     const brewToEdit = edit?.kind === 'brew' ? data.brews.find((brew) => brew.id === edit.id) : undefined
     const brewDefaults = brewToEdit ?? previousBrew
+    setViewBrewId(null)
+    setViewRecord(null)
     setEditingRecord(edit ?? null)
     setBrewNotes(brewToEdit?.notes ?? [])
     setBrewRating(brewToEdit?.rating ?? 0)
@@ -374,7 +439,14 @@ function JournalApp({
     setEditingRecord(null)
   }
 
+  const openRecordDetails = (record: DetailTarget) => {
+    setViewBrewId(null)
+    setViewRecord(record)
+  }
+
   const openEditModal = (record: EditTarget) => {
+    setViewBrewId(null)
+    setViewRecord(null)
     if (record.kind === 'equipment') {
       const item = data.equipment.find((gear) => gear.id === record.id)
       const kind = item && equipmentKinds.find((equipmentKind) => equipmentKind === item.type)
@@ -407,7 +479,7 @@ function JournalApp({
     }
 
     if (step === 'recipes') {
-      if (!brewMethodItems.length) {
+      if (!brewerItems.length) {
         changeSection('equipment')
         openEquipmentModal('Brew method')
       } else {
@@ -480,6 +552,7 @@ function JournalApp({
       storage: String(form.get('storage') ?? '').trim(),
       purchasedAt: String(form.get('purchasedAt') ?? dateInputValue()),
       color: editingBean?.color ?? beanColors[data.beans.length % beanColors.length],
+      addedAt: recordAddedAt(editingBean),
     }
     setData((current) => ({
       ...current,
@@ -510,6 +583,7 @@ function JournalApp({
     const water: WaterProduct = {
       id: editingWater?.id ?? uid(),
       name: String(form.get('name')).trim(),
+      addedAt: recordAddedAt(editingWater),
     }
     setData((current) => ({
       ...current,
@@ -527,20 +601,21 @@ function JournalApp({
       setToast('This recipe is no longer available.')
       return
     }
-    const methodValue = String(form.get('method'))
-    const selectedMethod = brewMethodItems.find((item) => item.id === methodValue || item.name === methodValue)
-    if (!selectedMethod) {
-      setToast(brewMethodItems.length
-        ? 'Choose a saved brew method.'
-        : 'Add a brew method in Gear before creating a recipe.')
+    const brewerValue = String(form.get('method'))
+    const selectedBrewer = brewerItems.find((item) => item.id === brewerValue || item.name === brewerValue)
+    if (!selectedBrewer) {
+      setToast(brewerItems.length
+        ? 'Choose a saved brewer.'
+        : 'Add a brewer in Gear before creating a recipe.')
       return
     }
     const recipe: Recipe = {
       id: editingRecipe?.id ?? uid(),
       name: String(form.get('name')).trim(),
-      method: selectedMethod.name,
+      method: selectedBrewer.name,
       description: String(form.get('description') ?? '').trim(),
       instructions: String(form.get('instructions') ?? '').split('\n').map((step) => step.trim()).filter(Boolean),
+      addedAt: recordAddedAt(editingRecipe),
     }
     setData((current) => ({
       ...current,
@@ -569,6 +644,7 @@ function JournalApp({
       id: editingProfile?.id ?? uid(),
       name: String(form.get('name')).trim(),
       equipmentIds: items.map((item) => item.id),
+      addedAt: editingProfile?.addedAt,
     }
     setData((current) => ({
       ...current,
@@ -586,12 +662,14 @@ function JournalApp({
       setToast('This gear item is no longer available.')
       return
     }
+    const purchasedAt = String(form.get('purchasedAt') ?? '') || undefined
     const item: EquipmentItem = {
       id: editingEquipment?.id ?? uid(),
       type: selectedEquipmentKind,
       name: String(form.get('name')).trim(),
       price: Number(form.get('price') || 0),
-      purchasedAt: String(form.get('purchasedAt') || dateInputValue()),
+      purchasedAt,
+      addedAt: editingEquipment?.addedAt,
     }
     setData((current) => ({
       ...current,
@@ -599,7 +677,8 @@ function JournalApp({
         ? current.equipment.map((currentItem) => currentItem.id === item.id ? item : currentItem)
         : [item, ...current.equipment],
     }))
-    pushToast(editingEquipment ? `${selectedEquipmentKind} updated` : `${selectedEquipmentKind} added to your gear`)
+    const gearLabel = equipmentItemLabel(selectedEquipmentKind)
+    pushToast(editingEquipment ? `${gearLabel} updated` : `${gearLabel} added to your gear`)
   }
   const saveBrew = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -609,6 +688,7 @@ function JournalApp({
       return
     }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
+    const temperatureInput = String(form.get('temperatureC') ?? '').trim()
     const brew: Brew = {
       id: editingBrew?.id ?? uid(),
       brewedAt: String(form.get('brewedAt')),
@@ -618,7 +698,7 @@ function JournalApp({
       profileId: String(form.get('profileId')),
       beansG: Number(form.get('beansG')),
       waterG: Number(form.get('waterG')),
-      temperatureC: Number(form.get('temperatureC') || 0),
+      temperatureC: temperatureInput ? displayToCelsius(Number(temperatureInput), data.temperatureUnit) : 0,
       drawdownSeconds: Number(form.get('drawdownMinutes') || 0) * 60 + Number(form.get('drawdownSeconds') || 0),
       grindSize: grindSetting ? Number(grindSetting) : null,
       notes: brewNotes,
@@ -656,13 +736,13 @@ function JournalApp({
     try {
       const zip = new JSZip()
       const datasets: Record<string, { rows: Record<string, unknown>[]; headers: string[] }> = {
-        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color'] },
-        'water.csv': { rows: data.waters, headers: ['id', 'name'] },
-        'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'method', 'description', 'instructions'] },
-        'gear.csv': { rows: data.equipment, headers: ['id', 'type', 'name', 'price', 'purchasedAt'] },
-        'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds }) => ({ id, name, gearIds: equipmentIds })), headers: ['id', 'name', 'gearIds'] },
+        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color', 'addedAt'] },
+        'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt'] },
+        'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'method', 'description', 'instructions', 'addedAt'] },
+        'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt'] },
+        'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
-        'profile.csv': { rows: [{ displayName: data.displayName, currency: data.currency }], headers: ['displayName', 'currency'] },
+        'profile.csv': { rows: [{ displayName: data.displayName, currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['displayName', 'currency', 'temperatureUnit'] },
       }
       for (const [fileName, dataset] of Object.entries(datasets)) zip.file(fileName, createCsv(dataset.rows, dataset.headers))
       const blob = await zip.generateAsync({ type: 'blob' })
@@ -687,9 +767,15 @@ function JournalApp({
     const formData = new FormData(event.currentTarget)
     const currency = String(formData.get('currency'))
     const displayName = String(formData.get('displayName') ?? '').trim()
+    const temperatureUnitValue = String(formData.get('temperatureUnit'))
+    if (temperatureUnitValue !== 'C' && temperatureUnitValue !== 'F') {
+      setToast('Choose a temperature unit.')
+      return
+    }
+    const temperatureUnit: TemperatureUnit = temperatureUnitValue
     const hasEntries = data.beans.length > 0 || data.equipment.some((item) => item.price != null)
     if (hasEntries && currency !== data.currency && !window.confirm('Existing prices will not be converted. Continue with the new display currency?')) return
-    setData((current) => ({ ...current, currency, displayName }))
+    setData((current) => ({ ...current, currency, displayName, temperatureUnit }))
     pushToast('Preferences updated')
   }
 
@@ -708,6 +794,7 @@ function JournalApp({
       brews: current.brews.filter((currentBrew) => currentBrew.id !== id),
     }))
     setViewBrewId(null)
+    setViewRecord(null)
     setToast('Brew deleted')
   }
 
@@ -749,6 +836,7 @@ function JournalApp({
       waters: current.waters.filter((currentWater) => currentWater.id !== id),
       lastUsedWaterId: current.lastUsedWaterId === id ? '' : current.lastUsedWaterId,
     }))
+    setViewRecord(null)
     setToast('Water deleted')
   }
 
@@ -769,6 +857,7 @@ function JournalApp({
       recipes: current.recipes.filter((currentRecipe) => currentRecipe.id !== id),
       lastUsedRecipeId: current.lastUsedRecipeId === id ? '' : current.lastUsedRecipeId,
     }))
+    setViewRecord(null)
     setToast('Recipe deleted')
   }
 
@@ -788,6 +877,7 @@ function JournalApp({
       ...current,
       equipment: current.equipment.filter((currentItem) => currentItem.id !== id),
     }))
+    setViewRecord(null)
     setToast('Gear item deleted')
   }
 
@@ -808,6 +898,7 @@ function JournalApp({
       profiles: current.profiles.filter((currentProfile) => currentProfile.id !== id),
       lastUsedProfileId: current.lastUsedProfileId === id ? '' : current.lastUsedProfileId,
     }))
+    setViewRecord(null)
     setToast('Gear profile deleted')
   }
 
@@ -838,10 +929,6 @@ function JournalApp({
             </span>
             <span className="brew-rating"><Star size={14} fill="currentColor" /> {brew.rating ? brew.rating.toFixed(1) : '—'}</span>
           </button>
-          <div className="brew-row-actions">
-            <button aria-label="Edit brew" className="record-action" onClick={() => openEditModal({ kind: 'brew', id: brew.id })} type="button">Edit</button>
-            <button aria-label="Delete brew" className="icon-button row-delete" onClick={() => deleteBrew(brew.id)} type="button">×</button>
-          </div>
         </article>
       )
     })
@@ -912,6 +999,7 @@ function JournalApp({
                       <DetailItem label="Bag weight" value={`${selectedBean.weightG} g`} />
                       <DetailItem label="Cost per gram" value={`${formatCurrency(selectedBean.price / selectedBean.weightG, data.currency)} / g`} />
                       <DetailItem label="Purchased" value={formatDate(selectedBean.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' })} />
+                      <DetailItem label="Added" value={selectedBean.addedAt ? formatDate(selectedBean.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
                       <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : `${selectedBean.remainingG} g remaining`} />
                     </div>
                     <div className="detail-heading"><div><div className="eyebrow">COFFEE DETAILS</div><h2>Origin & profile</h2></div></div>
@@ -969,7 +1057,7 @@ function JournalApp({
                 </section>}
                 <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {data.beans.length ? <div className="coffee-grid">
-                  {data.beans.map((bean) => <CoffeeCard bean={bean} currency={data.currency} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
+                  {data.beans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
                   <button className="add-coffee-card" onClick={() => openModal('coffee')} type="button"><strong>+ Add bag</strong></button>
                 </div> : <div className="panel empty-panel bag-empty-panel"><EmptyState title="No coffee bags" text="Add a bag to start." /><button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button></div>}
               </>
@@ -982,7 +1070,7 @@ function JournalApp({
             <PageTitle incomplete={!data.waters.length} title="Water" action={<button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>} />
             <section aria-label="Saved water" className="panel water-panel">
               <div className="water-list">
-                {data.waters.map((water) => <div className="water-row" key={water.id}><strong>{water.name}</strong><div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'water', id: water.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteWater(water.id)} type="button">Delete</button></div></div>)}
+                {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong><small>{water.addedAt ? `Added ${formatDate(water.addedAt)}` : 'Water profile'}</small></span><ArrowRight aria-hidden="true" size={15} /></button>)}
                 {!data.waters.length && <EmptyState title="No water saved" text="Add water to use in a brew." />}
               </div>
             </section>
@@ -993,7 +1081,7 @@ function JournalApp({
           <div className="page-content">
             <PageTitle incomplete={!data.recipes.length} title="Recipes" action={<button className="button button-dark" onClick={() => openModal('recipe')} type="button">Add recipe</button>} />
             <section className="recipe-grid">
-              {data.recipes.map((recipe) => <RecipeCard isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} onDelete={() => deleteRecipe(recipe.id)} onEdit={() => openEditModal({ kind: 'recipe', id: recipe.id })} recipe={recipe} />)}
+              {data.recipes.map((recipe) => <RecipeCard addedAt={recipe.addedAt} brewCount={data.brews.filter((brew) => brew.recipeId === recipe.id).length} isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} onOpen={() => openRecordDetails({ kind: 'recipe', id: recipe.id })} recipe={recipe} />)}
               {!data.recipes.length && <div className="panel empty-panel"><EmptyState title="No recipes" text="Add a recipe before brewing." /><button className="button button-light" onClick={() => openModal('recipe')} type="button">Add recipe</button></div>}
             </section>
           </div>
@@ -1005,18 +1093,19 @@ function JournalApp({
             <section className="gear-inventory-grid">
               {equipmentKinds.map((kind) => {
                 const items = data.equipment.filter((item) => item.type === kind)
+                const Icon = equipmentIcons[kind]
                 return <div className="panel gear-kind-panel" key={kind}>
-                  <div className="gear-kind-heading"><div><strong>{kind}{!items.length && <RequirementMark label={kind} />}</strong><small>{items.length}</small></div><button aria-label={`Add ${kind}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
-                  {items.map((item) => <div className="gear-item-row" key={item.id}><div><strong>{item.name}</strong><small>{item.purchasedAt ? `Purchased ${formatDate(item.purchasedAt)}` : 'Purchase date not set'}</small></div><span className="gear-item-price">{item.price ? formatCurrency(item.price, data.currency) : '—'}</span><div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'equipment', id: item.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteEquipmentItem(item.id)} type="button">Delete</button></div></div>)}
+                  <div className="gear-kind-heading"><div className="gear-kind-heading-copy"><span aria-hidden="true" className="gear-kind-icon"><Icon size={16} /></span><span><strong>{equipmentLabels[kind]}{!items.length && <RequirementMark label={equipmentLabels[kind]} />}</strong><small>{items.length}</small></span></div><button aria-label={`Add ${equipmentItemLabel(kind)}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
+                  {items.map((item) => <button aria-label={`View ${item.name} ${equipmentItemLabel(kind).toLowerCase()} details`} className="gear-item-row gear-item-button" key={item.id} onClick={() => openRecordDetails({ kind: 'equipment', id: item.id })} type="button"><span><strong>{item.name}</strong></span><ArrowRight aria-hidden="true" size={15} /></button>)}
                   {!items.length && <p className="gear-empty">None saved.</p>}
                 </div>
               })}
             </section>
             <section className="panel profile-section">
               <div className="panel-heading"><h2>Gear profiles{!data.profiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
-              {data.profiles.map((profile) => <div className="profile-card" key={profile.id}><div className="profile-card-heading"><strong>{profile.name}</strong>{profile.id === data.lastUsedProfileId && <span className="default-pill last-used-pill">Last used</span>}<div className="record-actions"><button className="record-action" onClick={() => openEditModal({ kind: 'profile', id: profile.id })} type="button">Edit</button><button className="record-action record-action-delete" onClick={() => deleteProfile(profile.id)} type="button">Delete</button></div></div><div className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div></div>)}
+              {data.profiles.map((profile) => <button aria-label={`View ${profile.name} gear profile details`} className="profile-card profile-card-button" key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong>{profile.id === data.lastUsedProfileId && <span className="default-pill last-used-pill">Last used</span>}<ArrowRight aria-hidden="true" size={15} /></span>              <span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</span></button>)}
               {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
-              {equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind)) && <p className="profile-requirement">Add one grinder, brew method, kettle, and scale.</p>}
+              {equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind)) && <p className="profile-requirement">Add one brewer, kettle, grinder, and scale.</p>}
             </section>
           </div>
         )}
@@ -1032,14 +1121,95 @@ function JournalApp({
 
       {selectedBrew && (
         <ModalShell title={`Brew · ${formatDate(selectedBrew.brewedAt, { month: 'short', day: 'numeric', year: 'numeric' })}`} onClose={() => setViewBrewId(null)}>
-          <BrewDetails
-            brew={selectedBrew}
-            bean={beansById.get(selectedBrew.beanId)}
-            equipment={equipmentById}
-            profile={profilesById.get(selectedBrew.profileId)}
-            recipe={recipesById.get(selectedBrew.recipeId)}
-            water={watersById.get(selectedBrew.waterId)}
-          />
+          <div className="record-detail">
+            <BrewDetails
+              brew={selectedBrew}
+              bean={beansById.get(selectedBrew.beanId)}
+              equipment={equipmentById}
+              profile={profilesById.get(selectedBrew.profileId)}
+              recipe={recipesById.get(selectedBrew.recipeId)}
+              temperatureUnit={data.temperatureUnit}
+              water={watersById.get(selectedBrew.waterId)}
+            />
+            <RecordDetailActions
+              onDelete={() => deleteBrew(selectedBrew.id)}
+              onEdit={() => openEditModal({ kind: 'brew', id: selectedBrew.id })}
+            />
+          </div>
+        </ModalShell>
+      )}
+
+      {viewedWater && (
+        <ModalShell title={`Water · ${viewedWater.name}`} onClose={() => setViewRecord(null)}>
+          <div className="record-detail">
+            <div className="record-fact-grid">
+              <DetailItem label="Added" value={viewedWater.addedAt ? formatDate(viewedWater.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
+              <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.waterId === viewedWater.id).length)} />
+            </div>
+            <RecordDetailActions
+              onDelete={() => deleteWater(viewedWater.id)}
+              onEdit={() => openEditModal({ kind: 'water', id: viewedWater.id })}
+            />
+          </div>
+        </ModalShell>
+      )}
+
+      {viewedRecipe && (
+        <ModalShell title={`Recipe · ${viewedRecipe.name}`} onClose={() => setViewRecord(null)}>
+          <div className="record-detail">
+            <div className="record-fact-grid">
+              <DetailItem label="Brewer" value={viewedRecipe.method} />
+              <DetailItem label="Added" value={viewedRecipe.addedAt ? formatDate(viewedRecipe.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
+              <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.recipeId === viewedRecipe.id).length)} />
+            </div>
+            {viewedRecipe.description && <section className="record-detail-section"><div className="eyebrow">ABOUT THIS RECIPE</div><p>{viewedRecipe.description}</p></section>}
+            <section className="record-detail-section">
+              <div className="eyebrow">BREW STEPS</div>
+              {viewedRecipe.instructions.length
+                ? <ol className="recipe-detail-steps">{viewedRecipe.instructions.map((step, index) => <li key={`${viewedRecipe.id}-${index}`}>{step}</li>)}</ol>
+                : <p>No brew steps added yet.</p>}
+            </section>
+            <RecordDetailActions
+              onDelete={() => deleteRecipe(viewedRecipe.id)}
+              onEdit={() => openEditModal({ kind: 'recipe', id: viewedRecipe.id })}
+            />
+          </div>
+        </ModalShell>
+      )}
+
+      {viewedEquipment && (
+        <ModalShell title={`${viewedEquipment.type} · ${viewedEquipment.name}`} onClose={() => setViewRecord(null)}>
+          <div className="record-detail">
+            <div className="record-fact-grid">
+              <DetailItem label="Price" value={typeof viewedEquipment.price === 'number' ? formatCurrency(viewedEquipment.price, data.currency) : ''} />
+              <DetailItem label="Purchased" value={viewedEquipment.purchasedAt ? formatDate(viewedEquipment.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
+              <DetailItem label="In gear profiles" value={String(data.profiles.filter((profile) => profile.equipmentIds.includes(viewedEquipment.id)).length)} />
+              <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => profilesById.get(brew.profileId)?.equipmentIds.includes(viewedEquipment.id)).length)} />
+            </div>
+            <RecordDetailActions
+              onDelete={() => deleteEquipmentItem(viewedEquipment.id)}
+              onEdit={() => openEditModal({ kind: 'equipment', id: viewedEquipment.id })}
+            />
+          </div>
+        </ModalShell>
+      )}
+
+      {viewedProfile && (
+        <ModalShell title={`Gear profile · ${viewedProfile.name}`} onClose={() => setViewRecord(null)}>
+          <div className="record-detail">
+            <div className="record-fact-grid">
+              <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.profileId === viewedProfile.id).length)} />
+              <DetailItem label="Status" value={viewedProfile.id === data.lastUsedProfileId ? 'Last used' : 'Saved profile'} />
+            </div>
+            <section className="record-detail-section">
+              <div className="eyebrow">GEAR IN THIS PROFILE</div>
+              <div className="gear-tags record-detail-gear">{viewedProfile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</div>
+            </section>
+            <RecordDetailActions
+              onDelete={() => deleteProfile(viewedProfile.id)}
+              onEdit={() => openEditModal({ kind: 'profile', id: viewedProfile.id })}
+            />
+          </div>
         </ModalShell>
       )}
 
@@ -1069,7 +1239,7 @@ function JournalApp({
                 </div>
                 <div className="ratio-preview"><span>BREW RATIO</span><strong>1 : {brewDose > 0 ? (brewWater / brewDose).toFixed(1) : '—'}</strong><small>Water to coffee</small></div>
                 <div className="form-row two-col">
-                  <Field label="Water temperature" unit="°C"><input defaultValue={defaultBrewTemperature} min="0" max="100" name="temperatureC" step="0.5" type="number" /></Field>
+                  <Field label="Water temperature" unit={`°${data.temperatureUnit}`}><input defaultValue={defaultBrewTemperature} min={data.temperatureUnit === 'F' ? 32 : 0} max={data.temperatureUnit === 'F' ? 212 : 100} name="temperatureC" step={data.temperatureUnit === 'F' ? 1 : 0.1} type="number" /></Field>
                   <div className="field">
                     <span className="field-label">Drawdown</span>
                     <div className="drawdown-fields">
@@ -1144,9 +1314,9 @@ function JournalApp({
           {modal === 'recipe' && (
             <form className="form-grid" onSubmit={saveRecipe}>
               <Field label="Recipe name"><input autoFocus defaultValue={editingRecipe?.name ?? ''} name="name" placeholder="My morning pour over" required /></Field>
-              {brewMethodItems.length
-                ? <Field label="Brew method"><select defaultValue={brewMethodItems.find((item) => item.name === editingRecipe?.method)?.id ?? ''} name="method" required><option disabled value="">Choose a saved brew method</option>{brewMethodItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                : <p className="form-hint">Add a brew method in Gear before creating a recipe.</p>}
+              {brewerItems.length
+                ? <Field label="Brewer"><select defaultValue={brewerItems.find((item) => item.name === editingRecipe?.method)?.id ?? ''} name="method" required><option disabled value="">Choose a saved brewer</option>{brewerItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                : <p className="form-hint">Add a brewer in Gear before creating a recipe.</p>}
               <Field label="Description"><textarea defaultValue={editingRecipe?.description ?? ''} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
               <Field label="Brew steps / commands" hint="One step per line"><textarea defaultValue={editingRecipe?.instructions.join('\n') ?? ''} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingRecipe ? 'Save changes' : 'Save recipe'} />
@@ -1155,18 +1325,19 @@ function JournalApp({
 
           {modal === 'equipment' && (
             <form className="form-grid" onSubmit={saveEquipmentItem}>
-              <Field label={`${selectedEquipmentKind} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
-              <div className="form-row two-col"><Field label="Purchase price" unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field><Field label="Purchased on"><input defaultValue={editingEquipment?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field></div>
+              <Field label={`${equipmentItemLabel(selectedEquipmentKind)} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
+              <Field label="Purchase price" unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field>
+              <Field label="Purchase date"><input defaultValue={editingEquipment?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field>
               <p className="form-hint">Gear profiles are built from your saved items.</p>
-              <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${selectedEquipmentKind.toLowerCase()}`} />
+              <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${equipmentItemLabel(selectedEquipmentKind).toLowerCase()}`} />
             </form>
           )}
 
           {modal === 'profile' && (
             <form className="form-grid" onSubmit={saveEquipmentProfile}>
               <Field label="Profile name"><input autoFocus defaultValue={editingProfile?.name ?? ''} name="name" placeholder="Everyday pour over" required /></Field>
-              {equipmentKinds.map((kind) => <Field key={kind} label={kind}><select defaultValue={editingProfile?.equipmentIds.find((id) => data.equipment.some((item) => item.id === id && item.type === kind)) ?? ''} name={kind} required><option disabled value="">Choose your {kind.toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>)}
-              <p className="form-hint">A profile needs one saved grinder, brew method, kettle, and scale.</p>
+              {equipmentKinds.map((kind) => <Field key={kind} label={equipmentItemLabel(kind)}><select defaultValue={editingProfile?.equipmentIds.find((id) => data.equipment.some((item) => item.id === id && item.type === kind)) ?? ''} name={kind} required><option disabled value="">Choose your {equipmentItemLabel(kind).toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>)}
+              <p className="form-hint">A profile needs one saved brewer, kettle, grinder, and scale.</p>
               <FormActions onCancel={closeModal} submitLabel={editingProfile ? 'Save changes' : 'Save profile'} />
             </form>
           )}
@@ -1174,12 +1345,16 @@ function JournalApp({
           {modal === 'settings' && (
             <form className="form-grid" onSubmit={updatePreferences}>
               <Field label="Display name"><input autoComplete="nickname" defaultValue={data.displayName} maxLength={40} name="displayName" placeholder="How should we greet you?" /></Field>
-              <Field label="Journal currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
-              <p className="form-hint">Changing currency won’t convert existing values.</p>
+              <section aria-labelledby="settings-units-title" className="settings-units">
+                <h3 id="settings-units-title">Units</h3>
+                <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
+                <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
+                <p className="form-hint">Changing currency won’t convert existing values.</p>
+              </section>
               <FormActions onCancel={closeModal} submitLabel="Save preferences" />
               <section aria-labelledby="settings-export-title" className="settings-export">
                 <h3 id="settings-export-title">Export journal</h3>
-                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, gear, gear profiles, brews, and your profile (display name and currency).</p>
+                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, gear, gear profiles, brews, and your profile (display name, currency, and temperature units).</p>
                 <button className="button button-outline settings-export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
               </section>
               {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
@@ -1203,12 +1378,10 @@ function JournalApp({
 
 function CoffeeCard({
   bean,
-  currency,
   brewCount,
   onOpen,
 }: {
   bean: CoffeeBean
-  currency: string
   brewCount: number
   onOpen: () => void
 }) {
@@ -1229,7 +1402,7 @@ function CoffeeCard({
     >
       <div className="coffee-card-top"><span className="coffee-badge">{bean.roastLevel || '—'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
       <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><p>{bean.origin || '—'}</p><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
-      <div className="coffee-card-bottom"><div><span>{formatCurrency(bean.price, currency)} <small>· {bean.weightG}g</small></span><small>{formatCurrency(bean.price / bean.weightG, currency)} / g</small></div><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
+      <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
       <div className="bean-progress"><span style={{ width: `${percent}%` }} /></div>
     </article>
   )
@@ -1242,29 +1415,23 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 function RecipeCard({
   recipe,
   isLastUsed,
-  onEdit,
-  onDelete,
+  addedAt,
+  brewCount,
+  onOpen,
 }: {
   recipe: Recipe
   isLastUsed: boolean
-  onEdit: () => void
-  onDelete: () => void
+  addedAt?: string
+  brewCount: number
+  onOpen: () => void
 }) {
   return (
-    <article className="panel recipe-card">
-      <div className="recipe-card-top">{isLastUsed && <span className="default-pill">Last used</span>}</div>
-      <span className="eyebrow">{recipe.method}</span>
+    <button aria-label={`View ${recipe.name} recipe details`} className="panel recipe-card recipe-card-button" onClick={onOpen} type="button">
+      <div className="recipe-card-top"><span className="eyebrow">{recipe.method}</span>{isLastUsed && <span className="default-pill">Last used</span>}</div>
       <h2>{recipe.name}</h2>
-      {recipe.description && <p className="recipe-description">{recipe.description}</p>}
-      <div className="recipe-instructions">
-        <strong>Steps</strong>
-        {recipe.instructions.length ? <ol>{recipe.instructions.map((step, index) => <li key={`${recipe.id}-${index}`}>{step}</li>)}</ol> : <p className="muted">No brew steps added yet.</p>}
-      </div>
-      <div className="record-actions recipe-card-actions">
-        <button className="record-action" onClick={onEdit} type="button">Edit</button>
-        <button className="record-action record-action-delete" onClick={onDelete} type="button">Delete</button>
-      </div>
-    </article>
+      <p className="recipe-description">{recipe.description || `${recipe.instructions.length} brew steps`}</p>
+      <span className="recipe-card-footer"><span>{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span><span>{addedAt ? `Added ${formatDate(addedAt)}` : 'Added date not recorded'}</span><ArrowRight aria-hidden="true" size={15} /></span>
+    </button>
   )
 }
 
@@ -1274,6 +1441,7 @@ function BrewDetails({
   recipe,
   profile,
   equipment,
+  temperatureUnit,
   water,
 }: {
   brew: Brew
@@ -1281,6 +1449,7 @@ function BrewDetails({
   recipe?: Recipe
   profile?: EquipmentProfile
   equipment: Map<string, EquipmentItem>
+  temperatureUnit: TemperatureUnit
   water?: WaterProduct
 }) {
   const gear = profile?.equipmentIds.map((id) => equipment.get(id)).filter((item): item is EquipmentItem => Boolean(item)) ?? []
@@ -1290,7 +1459,7 @@ function BrewDetails({
       <section className="brew-detail-section">
         <div className="eyebrow">THE RECIPE</div>
         <h3>{recipe?.name ?? 'Recipe unavailable'}</h3>
-        <p>{recipe?.method ?? 'Brew method not recorded'}{recipe?.description ? ` · ${recipe.description}` : ''}</p>
+        <p>{recipe?.method ?? 'Brewer not recorded'}{recipe?.description ? ` · ${recipe.description}` : ''}</p>
         {recipe?.instructions.length ? <ol className="command-list">{recipe.instructions.map((step, index) => <li key={`${brew.id}-step-${index}`}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol> : <p className="muted">No steps saved.</p>}
       </section>
       <section className="brew-detail-section">
@@ -1299,7 +1468,7 @@ function BrewDetails({
           <DetailItem label="Coffee dose" value={`${brew.beansG} g`} />
           <DetailItem label="Water" value={`${brew.waterG} g`} />
           <DetailItem label="Ratio" value={`1 : ${brew.beansG ? (brew.waterG / brew.beansG).toFixed(1) : '—'}`} />
-          <DetailItem label="Temperature" value={brew.temperatureC ? `${brew.temperatureC} °C` : ''} />
+          <DetailItem label="Temperature" value={brew.temperatureC ? formatTemperature(brew.temperatureC, temperatureUnit) : ''} />
           <DetailItem label="Drawdown" value={brew.drawdownSeconds ? `${Math.floor(brew.drawdownSeconds / 60)}:${String(brew.drawdownSeconds % 60).padStart(2, '0')}` : ''} />
           <DetailItem label="Grind setting" value={brew.grindSize === null ? '' : String(brew.grindSize)} />
           <DetailItem label="Water used" value={water?.name ?? ''} />
@@ -1309,7 +1478,7 @@ function BrewDetails({
       <section className="brew-detail-section">
         <div className="eyebrow">GEAR PROFILE</div>
         <h3>{profile?.name ?? 'Profile unavailable'}</h3>
-        <div className="gear-tags">{gear.map((item) => <span key={item.id}>{item.type}: {item.name}</span>)}</div>
+        <div className="gear-tags">{gear.map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</div>
       </section>
       <section className="brew-detail-section">
         <div className="eyebrow">IN THE CUP</div>
@@ -1341,6 +1510,15 @@ function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLa
   return <div className="form-actions"><button className="button button-light" onClick={onCancel} type="button">Cancel</button><button className="button button-dark" type="submit">{submitLabel} <ArrowRight size={15} /></button></div>
 }
 
+function RecordDetailActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+  return (
+    <div className="record-detail-actions">
+      <button className="button button-outline" onClick={onEdit} type="button">Edit</button>
+      <button className="button button-danger" onClick={onDelete} type="button">Delete</button>
+    </div>
+  )
+}
+
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -1353,7 +1531,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 }
 
 function modalTitle(modal: Exclude<Modal, null>, equipmentKind: EquipmentKind, editing = false) {
-  if (modal === 'equipment') return `${editing ? 'Edit' : 'Add'} ${equipmentKind.toLowerCase()}`
+  if (modal === 'equipment') return `${editing ? 'Edit' : 'Add'} ${equipmentItemLabel(equipmentKind).toLowerCase()}`
   if (editing) return ({
     brew: 'Edit brew',
     coffee: 'Edit coffee bag',

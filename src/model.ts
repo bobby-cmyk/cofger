@@ -17,11 +17,13 @@ export type CoffeeBean = {
   storage: string
   purchasedAt: string
   color: string
+  addedAt?: string
 }
 
 export type WaterProduct = {
   id: string
   name: string
+  addedAt?: string
 }
 
 export type Recipe = {
@@ -30,6 +32,7 @@ export type Recipe = {
   method: string
   description: string
   instructions: string[]
+  addedAt?: string
 }
 
 export type EquipmentItem = {
@@ -38,12 +41,14 @@ export type EquipmentItem = {
   name: string
   price?: number
   purchasedAt?: string
+  addedAt?: string
 }
 
 export type EquipmentProfile = {
   id: string
   name: string
   equipmentIds: string[]
+  addedAt?: string
 }
 
 export type Brew = {
@@ -64,9 +69,12 @@ export type Brew = {
   nextSteps: string
 }
 
+export type TemperatureUnit = 'C' | 'F'
+
 export type AppData = {
   currency: string
   displayName: string
+  temperatureUnit: TemperatureUnit
   beans: CoffeeBean[]
   waters: WaterProduct[]
   recipes: Recipe[]
@@ -83,6 +91,7 @@ export function initialData(): AppData {
   return {
     currency: 'SGD',
     displayName: '',
+    temperatureUnit: 'C',
     beans: [],
     waters: [],
     recipes: [],
