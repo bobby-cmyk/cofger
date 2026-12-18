@@ -1,5 +1,5 @@
 {
-  "name": "coffeehub",
+  "name": "cofger",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,10 +8,10 @@
     "build": "tsc -b && tsc -p tsconfig.functions.json && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "db:create": "wrangler d1 create stillroom-db",
-    "db:migrate:local": "wrangler d1 migrations apply stillroom-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply stillroom-db --remote",
-    "deploy": "npm run build && wrangler pages deploy dist --project-name stillroom"
+    "db:create": "wrangler d1 create cofger-db",
+    "db:migrate:local": "wrangler d1 migrations apply cofger-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply cofger-db --remote",
+    "deploy": "npm run build && wrangler pages deploy dist --project-name cofger"
   },
   "dependencies": {
     "jszip": "^3.10.2",

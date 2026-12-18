@@ -1,6 +1,6 @@
-# Hosting Stillroom
+# Hosting Cofger
 
-Stillroom is designed to run on Cloudflare Pages with Pages Functions and D1. Resend sends passwordless sign-in emails.
+Cofger (coffee logger) is designed to run on Cloudflare Pages with Pages Functions and D1. Resend sends passwordless sign-in emails.
 
 ## Before you start
 
@@ -11,6 +11,8 @@ You will need:
 - The project available in a GitHub repository if you want Cloudflare to build and deploy automatically from Git.
 - Node.js and npm if you plan to run the setup commands locally.
 
+If you already created Cloudflare resources under the old name, these source changes do not rename them. For an existing `stillroom-db`, keep its current `database_id` and set `database_name` in `wrangler.jsonc` to its actual name; do not create an empty `cofger-db` and point to it unless you are intentionally migrating data. Do not delete the old database before verifying a backup. Rename or recreate the Pages project separately, then make sure `APP_ORIGIN` matches its deployed URL.
+
 ## 1. Create the D1 database
 
 From the project directory, authenticate Wrangler and create the database:
@@ -20,7 +22,7 @@ npx wrangler login
 npm run db:create
 ```
 
-Wrangler prints a `database_id`. Replace the all-zero placeholder for `database_id` in `wrangler.jsonc` with that value. Keep the existing database name (`stillroom-db`) and binding (`DB`).
+Wrangler prints a `database_id`. Replace the all-zero placeholder for `database_id` in `wrangler.jsonc` with that value. Keep the database name (`cofger-db`) and binding (`DB`).
 
 Apply the initial schema to the remote database:
 
@@ -42,7 +44,7 @@ In the Cloudflare dashboard:
 
 The Pages Functions in `functions/` and the D1 binding in `wrangler.jsonc` provide the API and database connection. Keep that Wrangler configuration as the source of truth for the binding.
 
-Alternatively, after creating the Pages project named `stillroom`, you can deploy from the project directory with:
+Alternatively, after creating the Pages project named `cofger`, you can deploy from the project directory with:
 
 ```sh
 npm run deploy
@@ -54,8 +56,8 @@ In the Resend dashboard, add a sending domain and complete its DNS verification.
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `APP_ORIGIN` | Variable | The deployed site's exact HTTPS origin, for example `https://stillroom.pages.dev` |
-| `EMAIL_FROM` | Variable | A sender on the verified domain, for example `Stillroom <hello@example.com>` |
+| `APP_ORIGIN` | Variable | The deployed site's exact HTTPS origin, for example `https://cofger.pages.dev` |
+| `EMAIL_FROM` | Variable | A sender on the verified domain, for example `Cofger <hello@example.com>` |
 | `RESEND_API_KEY` | Secret | The API key created in Resend |
 
 Use the actual deployed origin without a path. If you add a custom domain later, update `APP_ORIGIN` to that domain's HTTPS origin and redeploy. Configure separate values for Preview deployments if you intend to test sign-in there.

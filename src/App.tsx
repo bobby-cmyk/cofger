@@ -33,7 +33,8 @@ const equipmentExamples: Record<EquipmentKind, string> = {
 type JournalUser = { id: string; email: string }
 type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
 
-const STORAGE_KEY = 'stillroom.v1'
+const STORAGE_KEY = 'cofger.v1'
+const LEGACY_STORAGE_KEY = 'stillroom.v1'
 const beanColors = ['clay', 'sage', 'ochre']
 
 const wheelGroups = [
@@ -47,7 +48,7 @@ const wheelGroups = [
 
 function readData(): AppData {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
+    const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
     if (!saved) return initialData()
     const stored = JSON.parse(saved) as Partial<AppData> & { cafeTastings?: unknown }
     delete stored.cafeTastings
@@ -69,6 +70,10 @@ function readData(): AppData {
     console.error('Could not read saved coffee journal data.', error)
     return initialData()
   }
+}
+
+function hasLocalJournal(): boolean {
+  return localStorage.getItem(STORAGE_KEY) !== null || localStorage.getItem(LEGACY_STORAGE_KEY) !== null
 }
 
 function formatCurrency(value: number, currency: string) {
@@ -1065,7 +1070,7 @@ function App() {
       return
     }
 
-    if (localStorage.getItem(STORAGE_KEY)) {
+    if (hasLocalJournal()) {
       setLocalJournal(readData())
       setStatus('importing')
       return
@@ -1187,6 +1192,7 @@ function App() {
 
       try {
         localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(LEGACY_STORAGE_KEY)
       } catch {
         setImportWarning('Your journal was saved, but this browser could not clear its old local copy. Avoid sharing this browser profile.')
       }
