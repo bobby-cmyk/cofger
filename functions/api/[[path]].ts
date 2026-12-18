@@ -35,7 +35,6 @@ interface RequestContext {
 }
 
 const SESSION_COOKIE = 'cofger_session'
-const LEGACY_SESSION_COOKIE = 'stillroom_session'
 const MAGIC_LINK_TTL = 15 * 60 * 1000
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const LOGIN_RATE_WINDOW = 15 * 60 * 1000
@@ -114,9 +113,9 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-function sessionCookie(value: string, request: Request, maxAge: number, name = SESSION_COOKIE): string {
+function sessionCookie(value: string, request: Request, maxAge: number): string {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
-  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
 }
 
 function getCookie(request: Request, name: string): string | null {
@@ -129,12 +128,8 @@ function getCookie(request: Request, name: string): string | null {
   return null
 }
 
-function getSessionToken(request: Request): string | null {
-  return getCookie(request, SESSION_COOKIE) ?? getCookie(request, LEGACY_SESSION_COOKIE)
-}
-
 async function getSession(request: Request, env: Env): Promise<AuthUser | null> {
-  const token = getSessionToken(request)
+  const token = getCookie(request, SESSION_COOKIE)
   if (!token) return null
   const tokenHash = await sha256(token)
   const now = Date.now()
@@ -330,20 +325,14 @@ export async function onRequest({ request, env }: RequestContext): Promise<Respo
 
     if (pathname === '/api/auth/logout' && request.method === 'POST') {
       if (!hasExpectedOrigin(request, env)) return errorResponse('Request origin is not allowed.', 403)
-      const tokens = new Set(
-        [getCookie(request, SESSION_COOKIE), getCookie(request, LEGACY_SESSION_COOKIE)]
-          .filter((token): token is string => token !== null),
-      )
-      for (const token of tokens) {
+      const token = getCookie(request, SESSION_COOKIE)
+      if (token) {
         await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
       }
-      const headers = new Headers()
-      headers.append('Set-Cookie', sessionCookie('', request, 0))
-      headers.append('Set-Cookie', sessionCookie('', request, 0, LEGACY_SESSION_COOKIE))
       return jsonResponse(
         { ok: true },
         200,
-        headers,
+        { 'Set-Cookie': sessionCookie('', request, 0) },
       )
     }
 

@@ -11,8 +11,6 @@ You will need:
 - The project available in a GitHub repository if you want Cloudflare to build and deploy automatically from Git.
 - Node.js and npm if you plan to run the setup commands locally.
 
-If you already created Cloudflare resources under the old name, these source changes do not rename them. For an existing `stillroom-db`, keep its current `database_id` and set `database_name` in `wrangler.jsonc` to its actual name; do not create an empty `cofger-db` and point to it unless you are intentionally migrating data. Do not delete the old database before verifying a backup. Rename or recreate the Pages project separately, then make sure `APP_ORIGIN` matches its deployed URL.
-
 ## 1. Create the D1 database
 
 From the project directory, authenticate Wrangler and create the database:
