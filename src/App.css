@@ -290,6 +290,10 @@ h1, h2, h3, p { margin-top: 0; }
 .note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 20%, white); }
 .form-hint { margin: -2px 0 0; color: #999e94; font-size: 9px; line-height: 1.5; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #eceee7; }
+.settings-export { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid #bbb; }
+.settings-export h3 { margin: 0; font-size: 13px; }
+.settings-export p { margin: 0; color: #555; font-size: 11px; line-height: 1.45; }
+.settings-export .export-button { justify-self: start; }
 .settings-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 7px; color: #677661; background: #f0f3ed; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }

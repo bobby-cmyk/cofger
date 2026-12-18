@@ -609,7 +609,6 @@ function JournalApp({
             <span className="topbar-greeting">{data.displayName.trim() ? `Hi, ${data.displayName.trim()}` : 'Hi'}</span>
           </div>
           <div className="topbar-actions">
-            <button className="export-button" onClick={() => void exportData()} type="button">Export</button>
             <button className="settings-button" onClick={() => openModal('settings')} type="button">Settings</button>
           </div>
         </header>
@@ -882,6 +881,11 @@ function JournalApp({
               <Field label="Journal currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
               <p className="form-hint">Changing currency won’t convert existing values.</p>
               <FormActions onCancel={() => setModal(null)} submitLabel="Save preferences" />
+              <section aria-labelledby="settings-export-title" className="settings-export">
+                <h3 id="settings-export-title">Export journal</h3>
+                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, equipment, equipment profiles, brews, and your profile (display name and currency).</p>
+                <button className="export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
+              </section>
               {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
               <button
                 className="button button-outline"
