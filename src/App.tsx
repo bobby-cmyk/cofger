@@ -670,7 +670,7 @@ function JournalApp({
                   <div className="setup-progress-heading">
                     <div>
                       <h2 id="setup-progress-title">Brew setup</h2>
-                      <p>{completedSetupSteps === setupSteps.length ? 'Ready to brew.' : 'Complete the steps to start brewing.'}</p>
+                      <p>Add your gear, create a gear profile and recipe, save your water, then add a coffee bag. You’ll be ready to log your first brew.</p>
                     </div>
                     <strong>{completedSetupSteps}/{setupSteps.length}</strong>
                   </div>
