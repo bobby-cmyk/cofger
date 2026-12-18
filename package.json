@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run build && concurrently --kill-others --names functions,vite \"wrangler pages dev dist --port 8788 --ip 127.0.0.1 --binding LOCAL_AUTH_BYPASS=1 --binding APP_ORIGIN=http://127.0.0.1:5173\" \"vite --host 127.0.0.1 --strictPort\"",
+    "dev": "npm run build && concurrently --kill-others --names functions,vite \"wrangler pages dev dist --port 8788 --ip 127.0.0.1 --binding LOCAL_AUTH_BYPASS=1 --binding APP_ORIGIN=http://127.0.0.1:5173 --binding CF_PAGES_BRANCH=local\" \"vite --host 127.0.0.1 --strictPort\"",
     "build": "tsc -b && tsc -p tsconfig.functions.json && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
