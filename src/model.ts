@@ -12,6 +12,7 @@ export type CoffeeBean = {
   price: number
   weightG: number
   remainingG: number
+  finished: boolean
   roastLevel: string
   storage: string
   purchasedAt: string

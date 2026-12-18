@@ -394,6 +394,7 @@ function JournalApp({
       price: Number(form.get('price')),
       weightG: Number(form.get('weightG')),
       remainingG: Number(form.get('weightG')),
+      finished: false,
       roastLevel: String(form.get('roastLevel') ?? ''),
       storage: String(form.get('storage') ?? '').trim(),
       purchasedAt: String(form.get('purchasedAt') ?? dateInputValue()),
@@ -401,6 +402,16 @@ function JournalApp({
     }
     setData((current) => ({ ...current, beans: [bean, ...current.beans] }))
     pushToast('Coffee added to your shelf')
+  }
+
+  const markBeanFinished = (beanId: string) => {
+    setData((current) => ({
+      ...current,
+      beans: current.beans.map((bean) => bean.id === beanId
+        ? { ...bean, remainingG: 0, finished: true }
+        : bean),
+    }))
+    pushToast('Coffee bag marked finished')
   }
 
   const saveWater = (event: FormEvent<HTMLFormElement>) => {
@@ -508,7 +519,7 @@ function JournalApp({
     try {
       const zip = new JSZip()
       const datasets: Record<string, { rows: Record<string, unknown>[]; headers: string[] }> = {
-        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'roastLevel', 'storage', 'purchasedAt', 'color'] },
+        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color'] },
         'water.csv': { rows: data.waters, headers: ['id', 'name'] },
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'method', 'description', 'instructions'] },
         'gear.csv': { rows: data.equipment, headers: ['id', 'type', 'name', 'price', 'purchasedAt'] },
@@ -634,7 +645,10 @@ function JournalApp({
                           <h1>{selectedBean.name}</h1>
                           <p>{selectedBean.roaster}</p>
                         </div>
-                        <button className="button button-dark" onClick={() => openBrewForm(selectedBean.id)} type="button"><Plus size={16} /> Brew this bag</button>
+                        <div className="bean-detail-actions">
+                          {!selectedBean.finished && <button className="button button-outline" onClick={() => markBeanFinished(selectedBean.id)} type="button">Mark finished</button>}
+                          <button className="button button-dark" onClick={() => openBrewForm(selectedBean.id)} type="button"><Plus size={16} /> Brew this bag</button>
+                        </div>
                       </div>
                       <div className="bean-tasting-notes">{selectedBean.notes.length ? selectedBean.notes.map((note) => <span key={note}>{note}</span>) : <span className="muted">No notes</span>}</div>
                     </div>
@@ -645,7 +659,7 @@ function JournalApp({
                       <DetailItem label="Bag weight" value={`${selectedBean.weightG} g`} />
                       <DetailItem label="Cost per gram" value={`${formatCurrency(selectedBean.price / selectedBean.weightG, data.currency)} / g`} />
                       <DetailItem label="Purchased" value={formatDate(selectedBean.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' })} />
-                      <DetailItem label="Remaining" value={`${selectedBean.remainingG} g`} />
+                      <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : `${selectedBean.remainingG} g remaining`} />
                     </div>
                     <div className="detail-heading"><div><div className="eyebrow">COFFEE DETAILS</div><h2>Origin & profile</h2></div></div>
                     <div className="bean-detail-grid">
@@ -933,7 +947,7 @@ function CoffeeCard({
     >
       <div className="coffee-card-top"><span className="coffee-badge">{bean.roastLevel || '—'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
       <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><p>{bean.origin || '—'}</p><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
-      <div className="coffee-card-bottom"><div><span>{formatCurrency(bean.price, currency)} <small>· {bean.weightG}g</small></span><small>{formatCurrency(bean.price / bean.weightG, currency)} / g</small></div><span className="remaining-tag">{bean.remainingG}g left</span></div>
+      <div className="coffee-card-bottom"><div><span>{formatCurrency(bean.price, currency)} <small>· {bean.weightG}g</small></span><small>{formatCurrency(bean.price / bean.weightG, currency)} / g</small></div><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
       <div className="bean-progress"><span style={{ width: `${percent}%` }} /></div>
     </article>
   )

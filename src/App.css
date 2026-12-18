@@ -180,7 +180,8 @@ h1, h2, h3, p { margin-top: 0; }
 .bean-detail-summary-top > div { min-width: 0; }
 .bean-detail-summary-top h1 { margin: 11px 0 5px; color: #394536; font-family: var(--serif); font-size: 28px; font-weight: 400; }
 .bean-detail-summary-top p { margin: 0; color: #92978d; font-size: 10px; }
-.bean-detail-summary-top .button { flex: 0 0 auto; align-self: flex-start; }
+.bean-detail-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 7px; }
+.bean-detail-actions .button { align-self: flex-start; white-space: nowrap; }
 .bean-tasting-notes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 .bean-tasting-notes span { padding: 5px 8px; border: 1px solid #eceee8; border-radius: 5px; color: #727d6b; background: #f4f6f1; font-size: 9px; }
 .bean-details-content { padding: 18px 20px; border-top: 1px solid #e8e9e3; }
