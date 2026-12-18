@@ -37,12 +37,16 @@ const STORAGE_KEY = 'cofger.v1'
 const beanColors = ['clay', 'sage', 'ochre']
 
 const wheelGroups = [
-  { name: 'Fruity', color: '#f5bc63', notes: ['Citrus', 'Berry', 'Stone fruit', 'Tropical'] },
-  { name: 'Floral', color: '#c69bd1', notes: ['Jasmine', 'Rose', 'Tea-like'] },
-  { name: 'Sweet', color: '#e98575', notes: ['Caramel', 'Honey', 'Chocolate', 'Brown sugar'] },
-  { name: 'Nutty', color: '#b89270', notes: ['Almond', 'Hazelnut', 'Cocoa'] },
-  { name: 'Herbal', color: '#87a67c', notes: ['Herbal', 'Spice', 'Earthy'] },
-  { name: 'Other', color: '#7fa7ab', notes: ['Clean', 'Juicy', 'Bright', 'Silky'] },
+  { name: 'Floral', color: '#c69bd1', selectable: true, notes: [] },
+  { name: 'Fruity', color: '#f5bc63', selectable: true, notes: ['Berry', 'Dried Fruit', 'Citrus Fruit'] },
+  { name: 'Sour/Fermented', color: '#e98575', selectable: true, notes: ['Sour', 'Fermented'] },
+  { name: 'Green/Vegetative', color: '#87a67c', selectable: true, notes: [] },
+  { name: 'Other', color: '#7fa7ab', selectable: true, notes: ['Chemical', 'Musty/Earthy', 'Woody'] },
+  { name: 'Roasted', color: '#b89270', selectable: true, notes: ['Cereal', 'Burnt', 'Tobacco'] },
+  { name: 'Nutty/Cocoa', color: '#ab7e5b', selectable: true, notes: ['Nutty', 'Cocoa'] },
+  { name: 'Spice', color: '#cb7655', selectable: true, notes: [] },
+  { name: 'Sweet', color: '#df9b68', selectable: true, notes: ['Vanilla/Vanillin', 'Brown Sugar'] },
+  { name: 'Main Tastes (2)', color: '#8497b2', selectable: false, notes: ['Salty', 'Sour', 'Sweet', 'Bitter', 'Umami'] },
 ]
 
 function readData(): AppData {
@@ -94,6 +98,14 @@ function dateInputValue() {
 
 function uid() {
   return crypto.randomUUID()
+}
+
+function tastingNoteLabel(note: string) {
+  const separator = note.indexOf(': ')
+  if (separator === -1) return note
+  const category = note.slice(0, separator)
+  const label = note.slice(separator + 2)
+  return category === 'Main Tastes (2)' ? `${label} (main taste)` : label
 }
 
 function csvCell(value: unknown) {
@@ -160,24 +172,42 @@ function TastingWheel({
       {wheelGroups.map((group) => (
         <div className="wheel-group" key={group.name}>
           <div className="wheel-category">
-            <span className="wheel-dot" style={{ backgroundColor: group.color }} />
-            {group.name}
-          </div>
-          <div className="wheel-notes">
-            {group.notes.map((note) => (
+            {group.selectable ? (
               <button
-                aria-pressed={selected.includes(note)}
-                className={`note-chip${selected.includes(note) ? ' selected' : ''}`}
-                key={note}
-                onClick={() => toggle(note)}
+                aria-pressed={selected.includes(group.name)}
+                className={`note-chip wheel-category-choice${selected.includes(group.name) ? ' selected' : ''}`}
+                onClick={() => toggle(group.name)}
                 style={{ '--note-color': group.color } as React.CSSProperties}
                 type="button"
               >
-                {selected.includes(note) && <Check size={12} strokeWidth={2.5} />}
-                {note}
+                {selected.includes(group.name) && <Check size={12} strokeWidth={2.5} />}
+                {group.name}
               </button>
-            ))}
+            ) : (
+              <>
+                <span className="wheel-dot" style={{ backgroundColor: group.color }} />
+                {group.name}
+              </>
+            )}
           </div>
+          {group.notes.length > 0 && <div className="wheel-notes">
+            {group.notes.map((note) => {
+              const value = `${group.name}: ${note}`
+              return (
+                <button
+                  aria-pressed={selected.includes(value)}
+                  className={`note-chip${selected.includes(value) ? ' selected' : ''}`}
+                  key={note}
+                  onClick={() => toggle(value)}
+                  style={{ '--note-color': group.color } as React.CSSProperties}
+                  type="button"
+                >
+                  {selected.includes(value) && <Check size={12} strokeWidth={2.5} />}
+                  {note}
+                </button>
+              )
+            })}
+          </div>}
         </div>
       ))}
     </div>
@@ -594,7 +624,7 @@ function JournalApp({
             </span>
             <span className="brew-ratio">{brew.beansG} : {brew.waterG}</span>
             <span className="brew-tasting">
-              {brew.notes.length ? brew.notes.slice(0, 2).map((note) => <span key={note}>{note}</span>) : <span className="muted">No notes yet</span>}
+              {brew.notes.length ? brew.notes.slice(0, 2).map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No notes yet</span>}
             </span>
             <span className="brew-rating"><Star size={14} fill="currentColor" /> {brew.rating ? brew.rating.toFixed(1) : '—'}</span>
           </button>
@@ -840,7 +870,7 @@ function JournalApp({
                   <h3>This brew</h3>
                   <p>Add the details that change from cup to cup.</p>
                 </div>
-                <div className="field"><label className="field-label">Tasting wheel <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
+                <div className="field"><label className="field-label">SCA descriptors <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
                 <Field label="Notes"><textarea name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
                 <div className="form-row two-col">
                   <fieldset className="rating-field">
@@ -1048,7 +1078,7 @@ function BrewDetails({
       </section>
       <section className="brew-detail-section">
         <div className="eyebrow">IN THE CUP</div>
-        <div className="bean-tasting-notes">{brew.notes.length ? brew.notes.map((note) => <span key={note}>{note}</span>) : <span className="muted">No tasting notes saved.</span>}</div>
+        <div className="bean-tasting-notes">{brew.notes.length ? brew.notes.map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No tasting notes saved.</span>}</div>
         {brew.comments && <p className="brew-comment">“{brew.comments}”</p>}
         {brew.nextSteps && <div className="next-step"><strong>Next time</strong><span>{brew.nextSteps}</span></div>}
       </section>
