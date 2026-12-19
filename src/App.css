@@ -89,21 +89,13 @@ h1, h2, h3, p { margin-top: 0; }
 .recent-heading { margin-bottom: 10px; }
 .brew-list { width: 100%; }
 .brew-row { position: relative; display: flex; align-items: center; gap: 7px; min-height: 58px; border-top: 1px solid #f0f1ec; }
-.brew-row-main { display: grid; flex: 1; grid-template-columns: 50px 35px minmax(140px, 1.5fr) 70px minmax(120px, 1.1fr) 45px; align-items: center; gap: 10px; min-width: 0; min-height: inherit; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
+.brew-row-main { display: grid; flex: 1; grid-template-columns: 55px minmax(0, 1fr) 45px; align-items: center; gap: 10px; min-width: 0; min-height: inherit; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
 .brew-row-main:focus-visible { border-radius: 4px; outline: 2px solid #aebda5; outline-offset: -2px; }
 .brew-date { color: #9a9e94; font-size: 9px; }
-.brew-info { display: grid; min-width: 0; gap: 4px; }
-.brew-info strong { overflow: hidden; color: #475044; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.brew-info > span { overflow: hidden; color: #a3a69e; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-.brew-ratio { color: #858a80; font-size: 9px; }
-.brew-tasting { display: flex; overflow: hidden; gap: 4px; }
-.brew-tasting span, .tasting-preview span { overflow: hidden; padding: 4px 6px; border-radius: 4px; color: #78816f; background: #f2f4ee; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.brew-note-preview { overflow: hidden; color: #737c6e; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.tasting-preview span { overflow: hidden; padding: 4px 6px; border-radius: 4px; color: #78816f; background: #f2f4ee; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .brew-rating { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: #bb8b4e; font-size: 10px; }
 .brew-rating svg { color: #c99a58; }
-.bean-monogram { display: grid; flex: 0 0 auto; width: 34px; height: 34px; place-items: center; border-radius: 9px; }
-.bean-monogram.clay { color: #99684b; background: #f8ece2; }
-.bean-monogram.sage { color: #5d725a; background: #edf1e8; }
-.bean-monogram.ochre { color: #a97a38; background: #f7f0dd; }
 .page-title-row { align-items: center; margin-bottom: 28px; }
 .page-title-row h1 { font-size: 37px; }
 .page-title-row .button { flex: 0 0 auto; }
@@ -123,8 +115,11 @@ h1, h2, h3, p { margin-top: 0; }
 
 .coffee-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .coffee-card { position: relative; overflow: hidden; border: 1px solid #e8e9e3; border-radius: 9px; background: #fff; }
-.coffee-card[role='button'] { cursor: pointer; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
-.coffee-card[role='button']:hover, .coffee-card[role='button']:focus-visible { border-color: #cbd4c5; box-shadow: 0 8px 24px rgba(49,62,47,.08); transform: translateY(-2px); outline: none; }
+.coffee-card:hover, .coffee-card:focus-within { border-color: #cbd4c5; box-shadow: 0 8px 24px rgba(49,62,47,.08); transform: translateY(-2px); }
+.coffee-card-open { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 0; color: inherit; background: transparent; text-align: left; }
+.coffee-card-open:focus-visible { outline-offset: -3px; }
+.coffee-card-finished { border-color: #d7d9d4; background: #ededeb; }
+.coffee-card-finished .coffee-card-open { filter: grayscale(1); opacity: .68; }
 .coffee-card-top { position: absolute; z-index: 2; top: 12px; right: 12px; left: 12px; display: flex; align-items: center; justify-content: space-between; }
 .coffee-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid rgba(255,255,255,.6); border-radius: 5px; color: #64705e; background: rgba(255,255,255,.72); font-size: 8px; }
 .bag-brew-count { padding: 5px 7px; border-radius: 5px; color: #fff; background: rgba(54,68,51,.52); font-size: 8px; }
@@ -151,12 +146,9 @@ h1, h2, h3, p { margin-top: 0; }
 .remaining-tag { color: #79826f; font-size: 8px; }
 .bean-progress { height: 3px; background: #f1f2ee; }
 .bean-progress span { display: block; height: 100%; border-radius: 0 3px 3px 0; background: #95a58c; }
-.add-coffee-card { display: grid; min-height: 260px; align-content: center; justify-items: center; gap: 8px; border: 1px dashed #dce1d7; border-radius: 9px; color: #707c6a; background: #fafbf8; }
-.add-coffee-card > span { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #e5e9e1; border-radius: 50%; background: #fff; }
-.add-coffee-card strong { color: #586553; font-family: var(--serif); font-size: 16px; font-weight: 400; }
-.add-coffee-card small { color: #a1a69b; font-size: 9px; }
 .empty-panel { margin-top: 14px; }
 .bag-empty-panel { display: grid; justify-items: center; padding-bottom: 22px; }
+.recipe-empty-panel { grid-column: 1 / -1; display: grid; justify-items: center; padding-bottom: 22px; text-align: center; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin: -10px 0 19px; padding: 5px 0; border: 0; color: #788273; background: none; font-size: 10px; }
 .back-link:hover { color: #384b38; }
 .bean-detail-card { overflow: hidden; margin-bottom: 14px; border: 1px solid #e8e9e3; border-radius: 10px; background: #fff; }
@@ -173,7 +165,7 @@ h1, h2, h3, p { margin-top: 0; }
 .bean-detail-summary-top > div { min-width: 0; }
 .bean-detail-summary-top h1 { margin: 11px 0 5px; color: #394536; font-family: var(--serif); font-size: 28px; font-weight: 400; }
 .bean-detail-summary-top p { margin: 0; color: #92978d; font-size: 10px; }
-.bean-detail-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 7px; }
+.bean-detail-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; margin-top: 17px; padding-top: 14px; border-top: 1px solid #eef0ea; }
 .bean-detail-actions .button { align-self: flex-start; white-space: nowrap; }
 .bean-tasting-notes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 .bean-tasting-notes span { padding: 5px 8px; border: 1px solid #eceee8; border-radius: 5px; color: #727d6b; background: #f4f6f1; font-size: 9px; }
@@ -181,7 +173,7 @@ h1, h2, h3, p { margin-top: 0; }
 .detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .detail-heading h2 { margin: 5px 0 0; color: #394536; font-family: var(--serif); font-size: 20px; font-weight: 400; }
 .bean-purchase-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #eef0ea; }
-.bean-detail-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; margin-top: 18px; }
+.bean-detail-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; margin: 0 0 18px; }
 .bean-detail-item { display: grid; min-width: 0; gap: 5px; }
 .bean-detail-item > span { color: #a0a49a; font-size: 8px; }
 .bean-detail-item > strong { overflow-wrap: anywhere; color: #535e4f; font-size: 10px; font-weight: 600; }
@@ -200,7 +192,6 @@ h1, h2, h3, p { margin-top: 0; }
 .water-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #6e9194; background: #edf3f2; }
 .water-row strong { color: #596256; font-size: 10px; font-weight: 600; }
 .water-row > span { display: grid; min-width: 0; flex: 1; gap: 4px; }
-.water-row small { color: #a1a59c; font-size: 8px; }
 .water-row > svg { flex: 0 0 auto; color: #9ba296; }
 
 .setup-callout { display: flex; align-items: center; gap: 12px; margin: -5px 0 17px; padding: 13px 15px; border: 1px solid #e5e9df; border-radius: 8px; background: #f0f3ec; }
@@ -238,17 +229,15 @@ h1, h2, h3, p { margin-top: 0; }
 .recipe-card h2 { margin: 5px 0; color: #3e493b; font-family: var(--serif); font-size: 22px; font-weight: 400; }
 .recipe-description { margin: 0; color: #93988e; font-size: 9px; line-height: 1.5; }
 .recipe-card-footer { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #eef0ea; color: #969d90; font-size: 8px; }
-.recipe-card-footer span:nth-child(2) { margin-left: auto; }
-.recipe-card-footer svg { flex: 0 0 auto; color: #87927f; }
+.recipe-card-footer > svg { flex: 0 0 auto; margin-left: auto; color: #87927f; }
 .recipe-requirement { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 12px; border: 1px solid #e7eae2; border-radius: 7px; color: #879080; background: #f5f7f2; font-size: 9px; }
 .gear-inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gear-kind-panel { min-width: 0; padding: 15px 16px; }
 .gear-kind-heading { display: flex; align-items: center; gap: 9px; padding-bottom: 10px; }
 .gear-kind-heading > div { display: flex; flex: 1; align-items: center; gap: 9px; }
 .gear-kind-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #687862; background: #edf2e9; }
-.gear-kind-heading-copy > span:last-child { display: grid; gap: 3px; }
+.gear-kind-heading-copy > span:last-child { display: grid; }
 .gear-kind-heading-copy strong { color: #52604e; font-size: 10px; font-weight: 600; }
-.gear-kind-heading-copy small { color: #a1a59b; font-size: 8px; }
 .gear-kind-heading .round-link { width: 26px; height: 26px; }
 .gear-item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0 0; border-top: 1px solid #f0f1ec; }
 .gear-item-button { width: 100%; border-right: 0; border-bottom: 0; border-left: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
@@ -294,6 +283,14 @@ h1, h2, h3, p { margin-top: 0; }
 .drawdown-input span { position: absolute; right: 9px; color: #a0a49a; font-size: 8px; pointer-events: none; }
 .field { position: relative; display: grid; min-width: 0; gap: 6px; }
 .field-label { display: flex; align-items: baseline; gap: 7px; color: #5f685b; font-size: 9px; font-weight: 600; }
+.field .field-label::after { margin-left: auto; color: #8d9389; content: "Optional"; font-size: 8px; font-weight: 400; white-space: nowrap; }
+.field:has([required]) .field-label::after, .field.field-required .field-label::after { color: #64715e; content: "Required"; }
+.field:has(:invalid) .field-label::after { color: #b42318 !important; }
+.range-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.tag-input-control { display: grid; gap: 7px; }
+.tag-input-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag-input-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid #e5e9e1; border-radius: 5px; color: #65715e; background: #f3f5f0; font-size: 9px; }
+.tag-input-chip button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; color: #768170; background: transparent; font-size: 13px; line-height: 1; }
 .rating-field { min-width: 0; margin: 0; padding: 0; border: 0; }
 .rating-field legend { margin-bottom: 6px; }
 .rating-stars { display: flex; min-height: 36px; align-items: center; gap: 4px; }
@@ -370,7 +367,7 @@ h1, h2, h3, p { margin-top: 0; }
   .page-content { padding-right: 30px; padding-left: 30px; }
   .topbar { padding-right: 30px; padding-left: 30px; }
   .coffee-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .brew-row-main { grid-template-columns: 43px 32px minmax(110px, 1.5fr) 55px minmax(85px, 1fr) 40px; gap: 7px; }
+  .brew-row-main { grid-template-columns: 50px minmax(0, 1fr) 45px; gap: 7px; }
 }
 
 @media (max-width: 760px) {
@@ -391,12 +388,10 @@ h1, h2, h3, p { margin-top: 0; }
   .panel-heading h2 { font-size: 18px; }
   .recent-heading { align-items: flex-end; }
   .brew-row { gap: 5px; min-height: 56px; }
-  .brew-row-main { grid-template-columns: 37px 30px minmax(0, 1fr) 40px; gap: 7px; }
+  .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 40px; gap: 7px; }
   .brew-date { font-size: 8px; }
   .brew-monogram { width: 29px; height: 29px; }
-  .brew-info strong { font-size: 9px; }
-  .brew-info > span { font-size: 7px; }
-  .brew-ratio, .brew-tasting { display: none; }
+  .brew-note-preview { font-size: 8px; }
   .brew-rating { font-size: 9px; }
   .page-title-row { align-items: flex-start; }
   .page-title-row .button { align-self: flex-start; min-height: 33px; padding: 0 9px; font-size: 9px; }
@@ -419,16 +414,13 @@ h1, h2, h3, p { margin-top: 0; }
   .profile-section .panel-heading { align-items: flex-start; }
   .profile-section .panel-heading .button { flex: 0 0 auto; }
   .brew-parameter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bag-brews-panel .brew-row-main { grid-template-columns: 37px 30px minmax(0, 1fr) 40px; }
+  .bag-brews-panel .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 40px; }
   .coffee-card-art { height: 100px; }
   .coffee-card-copy { padding: 10px; }
   .coffee-card-copy h3 { font-size: 16px; }
   .coffee-card-bottom { padding: 9px 10px; }
   .coffee-badge { padding: 4px 5px; font-size: 7px; }
   .art-sun { top: 24px; right: 30px; width: 34px; height: 34px; }
-  .add-coffee-card { min-height: 226px; gap: 6px; padding: 10px; text-align: center; }
-  .add-coffee-card strong { font-size: 14px; }
-  .add-coffee-card small { font-size: 8px; }
   .water-panel { padding: 15px 13px; }
   .water-list { grid-template-columns: 1fr; gap: 0; }
   .setup-callout { align-items: flex-start; flex-wrap: wrap; margin-top: -1px; padding: 11px; }
@@ -562,7 +554,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .panel-heading h2 { color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 600; }
 .eyebrow, .workspace-label, .breadcrumb, .page-subtitle { display: none; }
 .coffee-card { display: flex; flex-direction: column; border-color: #111; }
-.coffee-card-art, .bean-detail-art, .bean-monogram, .water-icon, .setup-icon, .empty-icon, .brand-icon { display: none !important; }
+.coffee-card-art, .bean-detail-art, .water-icon, .setup-icon, .empty-icon, .brand-icon { display: none !important; }
 .coffee-card-top { position: static; padding: 12px 14px 0; }
 .coffee-badge, .bag-brew-count, .remaining-tag, .default-pill {
   border: 1px solid #bbb;
@@ -573,6 +565,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .coffee-card-copy h3 { margin: 5px 0; font-size: 17px; }
 .coffee-card-copy p, .coffee-roaster { color: #555; }
 .coffee-card-bottom { border-top: 1px solid #bbb; }
+.coffee-card-finished { border-color: #c9c9c9 !important; background-color: #e8e8e8 !important; }
 .bean-progress { background: #eee; }
 .bean-progress span { background: #111; }
 .bean-detail-hero { display: block; }
@@ -582,7 +575,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .bean-detail-summary-top p { color: #555; }
 .bean-details-content { background: #fff; }
 .bean-detail-item span, .muted, .form-hint, .field-hint, .field-unit { color: #555 !important; }
-.bean-tasting-notes span, .brew-tasting span, .tasting-preview span, .gear-tags span, .import-summary span {
+.bean-tasting-notes span, .tasting-preview span, .gear-tags span, .import-summary span {
   border: 1px solid #bbb;
   color: #111;
   background: #fff;
@@ -590,7 +583,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .note-chip { border: 1px solid #111; color: #111; background: #fff; }
 .note-chip.selected { color: #fff; background: #111; }
 .coffee-grid, .recipe-grid, .gear-inventory-grid { gap: 12px; }
-.add-coffee-card { min-height: 90px; border: 1px dashed #111; color: #111; background: #fff; }
 .water-panel, .setup-panel, .profile-section, .bag-brews-panel { border-color: #bbb; background: #fff; }
 .field input, .field select, .field textarea, .search-field {
   border: 1px solid #111;
@@ -630,11 +622,11 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .gear-kind-heading { grid-template-columns: 1fr auto; }
 .recipe-requirement { border: 0; color: #555; background: #fff; }
 .empty-state { justify-items: start; text-align: left; }
+.recipe-empty-panel .empty-state { justify-items: center; text-align: center; }
 .empty-state p { margin-bottom: 0; }
 .recipe-card .eyebrow { display: block; color: #111; font-size: 12px; letter-spacing: 0; font-weight: 400; }
-.brew-row-main { grid-template-columns: 50px minmax(140px, 1.5fr) 70px minmax(120px, 1.1fr) 45px; }
+.brew-row-main { grid-template-columns: 55px minmax(0, 1fr) 45px; }
 .water-list { grid-template-columns: 1fr; }
-.add-coffee-card { font-size: 13px; }
 .field input, .field select, .field textarea { border-color: #111; }
 .modal-backdrop { background: rgba(0, 0, 0, .35) !important; }
 .modal, .modal-body, .coffee-card, .panel, .bean-detail-card, .auth-card, .mobile-nav, .topbar, .sidebar { background-color: #fff !important; background-image: none !important; }
@@ -716,20 +708,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .brew-form-section + .brew-form-section { padding-top: 14px; border-top: 1px solid #bbb; }
 .brew-form-section-heading h3 { margin: 0; font-size: 13px; }
 .brew-form-section-heading p { margin: 3px 0 0; color: #555 !important; font-size: 10px; }
-.field:has(:invalid) .field-label::after {
-  content: "!";
-  display: inline-flex;
-  width: 13px;
-  height: 13px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #b42318;
-  color: #b42318 !important;
-  background: #fff5f5;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-}
 
 @media (max-width: 760px) {
   .setup-progress { padding: 10px; }

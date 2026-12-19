@@ -5,7 +5,6 @@ import {
   Check,
   Cog,
   Funnel,
-  Plus,
   Scale,
   Settings,
   Star,
@@ -64,7 +63,22 @@ type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
 
 const STORAGE_KEY = 'cofger.v1'
 const beanColors = ['clay', 'sage', 'ochre']
-type StoredAppData = Partial<AppData> & { displayName?: unknown; cafeTastings?: unknown }
+type StoredCoffeeBean = Omit<CoffeeBean, 'country' | 'region' | 'elevationMin' | 'elevationMax' | 'varietals'> & {
+  country?: unknown
+  region?: unknown
+  origin?: unknown
+  elevation?: unknown
+  elevationMin?: unknown
+  elevationMax?: unknown
+  varietals?: unknown
+}
+type StoredRecipe = Omit<Recipe, 'instructions'> & { instructions?: string[]; method?: unknown }
+type StoredAppData = Omit<Partial<AppData>, 'beans' | 'recipes'> & {
+  beans?: StoredCoffeeBean[]
+  recipes?: StoredRecipe[]
+  displayName?: unknown
+  cafeTastings?: unknown
+}
 
 const wheelGroups = [
   { name: 'Floral', color: '#c69bd1', selectable: true, notes: [] },
@@ -84,14 +98,52 @@ function normalizeJournalData(stored: StoredAppData): AppData {
   delete normalized.displayName
   delete normalized.cafeTastings
   const base = initialData()
+  const storedBeans: StoredCoffeeBean[] = normalized.beans ?? base.beans
+  const storedRecipes: StoredRecipe[] = normalized.recipes ?? base.recipes
   return {
     ...base,
     ...normalized,
     temperatureUnit: normalized.temperatureUnit === 'F' ? 'F' : 'C',
-    recipes: (normalized.recipes ?? base.recipes).map((recipe) => ({
-      ...recipe,
-      instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
-    })),
+    beans: storedBeans.map((bean) => {
+      const legacyOrigin = typeof bean.origin === 'string' ? bean.origin : ''
+      const originParts = legacyOrigin.split(/\s*[·,/]\s*/).map((part) => part.trim()).filter(Boolean)
+      const storedCountry = typeof bean.country === 'string' ? bean.country.trim() : ''
+      const storedRegion = typeof bean.region === 'string' ? bean.region.trim() : ''
+      const storedCountryParts = storedCountry
+        ? storedRegion ? [storedCountry] : storedCountry.split(/\s*[·,/]\s*/).map((part) => part.trim()).filter(Boolean)
+        : []
+      const migratedOriginParts = originParts.length ? originParts : storedCountryParts
+      const legacyElevations = typeof bean.elevation === 'string'
+        ? bean.elevation.match(/\d[\d,]*/g)?.map((value) => Number(value.replaceAll(',', ''))).filter(Number.isFinite) ?? []
+        : []
+      const normalizedBean = { ...bean }
+      delete normalizedBean.origin
+      delete normalizedBean.elevation
+      return {
+        ...normalizedBean,
+        country: storedCountry ? storedCountryParts[0] ?? storedCountry : originParts[0] ?? '',
+        region: storedRegion || migratedOriginParts.slice(1).join(' · '),
+        elevationMin: typeof bean.elevationMin === 'number' && Number.isFinite(bean.elevationMin)
+          ? bean.elevationMin
+          : legacyElevations[0],
+        elevationMax: typeof bean.elevationMax === 'number' && Number.isFinite(bean.elevationMax)
+          ? bean.elevationMax
+          : legacyElevations[1] ?? (legacyElevations.length === 1 ? legacyElevations[0] : undefined),
+        varietals: Array.isArray(bean.varietals)
+          ? bean.varietals.filter((value): value is string => typeof value === 'string').map((value) => value.trim()).filter(Boolean)
+          : typeof bean.varietals === 'string'
+            ? bean.varietals.split(',').map((value) => value.trim()).filter(Boolean)
+            : [],
+      }
+    }),
+    recipes: storedRecipes.map((recipe) => {
+      const normalizedRecipe = { ...recipe }
+      delete normalizedRecipe.method
+      return {
+        ...normalizedRecipe,
+        instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
+      }
+    }),
     waters: (normalized.waters ?? base.waters).map((water) => ({ ...water })),
     equipment: (normalized.equipment ?? base.equipment).map((item) => ({
       ...item,
@@ -121,6 +173,15 @@ function formatCurrency(value: number, currency: string) {
     currency,
     maximumFractionDigits: 2,
   }).format(value)
+}
+
+function formatElevationRange(min?: number, max?: number) {
+  if (min !== undefined && max !== undefined) {
+    return min === max ? min.toLocaleString() : `${min.toLocaleString()}–${max.toLocaleString()}`
+  }
+  if (min !== undefined) return `≥ ${min.toLocaleString()}`
+  if (max !== undefined) return `≤ ${max.toLocaleString()}`
+  return ''
 }
 
 function formatDate(value: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) {
@@ -309,6 +370,7 @@ function JournalApp({
   const firstSave = useRef(true)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const pendingSaveTimer = useRef<number | null>(null)
+  const manualBeanName = useRef(false)
 
   const saveJournal = useCallback((snapshot: AppData) => {
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
@@ -414,7 +476,6 @@ function JournalApp({
   const editingBrew = editingRecord?.kind === 'brew'
     ? data.brews.find((brew) => brew.id === editingRecord.id)
     : undefined
-  const brewerItems = data.equipment.filter((item) => item.type === 'Brew method')
   const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
   const setupSteps = [
     { id: 'equipment' as const, label: 'Gear', complete: missingEquipmentKinds.length === 0, detail: `${equipmentKinds.length - missingEquipmentKinds.length}/${equipmentKinds.length} types` },
@@ -449,9 +510,12 @@ function JournalApp({
     .find((id): id is string => Boolean(id && recipesById.has(id))) ?? ''
   const defaultProfileId = [editingBrew?.profileId, previousBrew?.profileId, data.lastUsedProfileId, data.profiles[0]?.id]
     .find((id): id is string => Boolean(id && profilesById.has(id))) ?? ''
+  const brewableBeans = data.beans.filter((bean) => !bean.finished || bean.id === editingBrew?.beanId)
   const defaultBeanId = editingBrew?.beanId
-    ?? (data.lastUsedBeanId && beansById.has(data.lastUsedBeanId) ? data.lastUsedBeanId : data.beans[0]?.id)
+    ?? [data.lastUsedBeanId, brewableBeans[0]?.id]
+      .find((id): id is string => Boolean(id && brewableBeans.some((bean) => bean.id === id)))
   const selectedBean = selectedBeanId ? beansById.get(selectedBeanId) : undefined
+  const selectedBeanElevation = selectedBean ? formatElevationRange(selectedBean.elevationMin, selectedBean.elevationMax) : ''
   const selectedBeanBrews = selectedBean ? sortedBrews.filter((brew) => brew.beanId === selectedBean.id) : []
   const selectedBrew = viewBrewId ? data.brews.find((brew) => brew.id === viewBrewId) : undefined
   const viewedWater = viewRecord?.kind === 'water' ? watersById.get(viewRecord.id) : undefined
@@ -468,6 +532,7 @@ function JournalApp({
   const openModal = (next: Modal, edit?: EditTarget) => {
     const brewToEdit = edit?.kind === 'brew' ? data.brews.find((brew) => brew.id === edit.id) : undefined
     const brewDefaults = brewToEdit ?? previousBrew
+    if (next === 'coffee') manualBeanName.current = false
     setViewBrewId(null)
     setViewRecord(null)
     setEditingRecord(edit ?? null)
@@ -476,6 +541,17 @@ function JournalApp({
     setBrewDose(next === 'brew' && brewDefaults?.beansG > 0 ? brewDefaults.beansG : 15)
     setBrewWater(next === 'brew' && brewDefaults?.waterG > 0 ? brewDefaults.waterG : 250)
     setModal(next)
+  }
+
+  const updateGeneratedBeanName = (form: HTMLFormElement) => {
+    if (manualBeanName.current) return
+    const formData = new FormData(form)
+    const generatedName = ['country', 'region', 'farm', 'process']
+      .map((field) => String(formData.get(field) ?? '').trim())
+      .filter(Boolean)
+      .join(' · ')
+    const nameInput = form.elements.namedItem('name')
+    if (nameInput instanceof HTMLInputElement) nameInput.value = generatedName
   }
 
   const closeModal = () => {
@@ -523,13 +599,8 @@ function JournalApp({
     }
 
     if (step === 'recipes') {
-      if (!brewerItems.length) {
-        changeSection('equipment')
-        openEquipmentModal('Brew method')
-      } else {
-        changeSection('recipes')
-        if (!data.recipes.length) openModal('recipe')
-      }
+      changeSection('recipes')
+      if (!data.recipes.length) openModal('recipe')
       return
     }
 
@@ -550,10 +621,15 @@ function JournalApp({
 
   const openBrewForm = (beanId?: string) => {
     const linkedBeanId = beanId ?? selectedBeanId
-    if (!linkedBeanId || !data.beans.some((bean) => bean.id === linkedBeanId)) {
+    const linkedBean = data.beans.find((bean) => bean.id === linkedBeanId)
+    if (!linkedBeanId || !linkedBean) {
       setToast('Open a coffee bag before logging a brew.')
       setActiveSection('coffee')
       setSelectedBeanId(null)
+      return
+    }
+    if (linkedBean.finished) {
+      setToast('Mark this coffee bag active before logging another brew.')
       return
     }
     if (!data.waters.length || !data.recipes.length || !data.profiles.length) {
@@ -575,14 +651,33 @@ function JournalApp({
       return
     }
     const weightG = Number(form.get('weightG'))
+    const elevationMinValue = String(form.get('elevationMin') ?? '').trim()
+    const elevationMaxValue = String(form.get('elevationMax') ?? '').trim()
+    const elevationMin = elevationMinValue ? Number(elevationMinValue) : undefined
+    const elevationMax = elevationMaxValue ? Number(elevationMaxValue) : undefined
+    if (elevationMin !== undefined && elevationMax !== undefined && elevationMin > elevationMax) {
+      setToast('Elevation minimum must be less than or equal to maximum.')
+      return
+    }
+    const varietalValues = [form.get('varietals'), form.get('varietalsEntry')]
+      .flatMap((value) => String(value ?? '').split(','))
+      .map((value) => value.trim())
+      .filter(Boolean)
+    const varietals = [...new Map(varietalValues.map((value) => [value.toLowerCase(), value])).values()]
+    if (!varietals.length) {
+      setToast('Add at least one varietal.')
+      return
+    }
     const bean: CoffeeBean = {
       id: editingBean?.id ?? uid(),
       name: String(form.get('name')).trim(),
       roaster: String(form.get('roaster')).trim(),
-      origin: String(form.get('origin') ?? '').trim(),
+      country: String(form.get('country') ?? '').trim(),
+      region: String(form.get('region') ?? '').trim(),
       process: String(form.get('process') ?? '').trim(),
-      elevation: String(form.get('elevation') ?? '').trim(),
-      varietals: String(form.get('varietals') ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+      elevationMin,
+      elevationMax,
+      varietals,
       notes: String(form.get('notes') ?? '').split(',').map((item) => item.trim()).filter(Boolean),
       farm: String(form.get('farm') ?? '').trim(),
       remarks: String(form.get('remarks') ?? '').trim(),
@@ -607,14 +702,21 @@ function JournalApp({
     pushToast(editingBean ? 'Coffee bag updated' : 'Coffee added to your shelf')
   }
 
-  const markBeanFinished = (beanId: string) => {
+  const toggleBeanFinished = (beanId: string) => {
+    const bean = data.beans.find((currentBean) => currentBean.id === beanId)
+    if (!bean) {
+      setToast('This coffee bag is no longer available.')
+      return
+    }
+    const finished = !bean.finished
     setData((current) => ({
       ...current,
-      beans: current.beans.map((bean) => bean.id === beanId
-        ? { ...bean, remainingG: 0, finished: true }
-        : bean),
+      beans: current.beans.map((currentBean) => {
+        if (currentBean.id !== beanId) return currentBean
+        return { ...currentBean, finished }
+      }),
     }))
-    pushToast('Coffee bag marked finished')
+    setToast(finished ? 'Coffee bag marked finished' : 'Coffee bag marked active')
   }
 
   const saveWater = (event: FormEvent<HTMLFormElement>) => {
@@ -645,18 +747,9 @@ function JournalApp({
       setToast('This recipe is no longer available.')
       return
     }
-    const brewerValue = String(form.get('method'))
-    const selectedBrewer = brewerItems.find((item) => item.id === brewerValue || item.name === brewerValue)
-    if (!selectedBrewer) {
-      setToast(brewerItems.length
-        ? 'Choose a saved brewer.'
-        : 'Add a brewer in Gear before creating a recipe.')
-      return
-    }
     const recipe: Recipe = {
       id: editingRecipe?.id ?? uid(),
       name: String(form.get('name')).trim(),
-      method: selectedBrewer.name,
       description: String(form.get('description') ?? '').trim(),
       instructions: String(form.get('instructions') ?? '').split('\n').map((step) => step.trim()).filter(Boolean),
       addedAt: recordAddedAt(editingRecipe),
@@ -707,11 +800,12 @@ function JournalApp({
       return
     }
     const purchasedAt = String(form.get('purchasedAt') ?? '') || undefined
+    const priceValue = String(form.get('price') ?? '').trim()
     const item: EquipmentItem = {
       id: editingEquipment?.id ?? uid(),
       type: selectedEquipmentKind,
       name: String(form.get('name')).trim(),
-      price: Number(form.get('price') || 0),
+      price: priceValue === '' ? undefined : Number(priceValue),
       purchasedAt,
       addedAt: editingEquipment?.addedAt,
     }
@@ -731,12 +825,22 @@ function JournalApp({
       setToast('This brew is no longer available.')
       return
     }
+    const beanId = String(form.get('beanId') ?? '')
+    const brewBean = data.beans.find((bean) => bean.id === beanId)
+    if (!brewBean) {
+      setToast('This coffee bag is no longer available.')
+      return
+    }
+    if (brewBean.finished && editingBrew?.beanId !== brewBean.id) {
+      setToast('Mark this coffee bag active before logging another brew.')
+      return
+    }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
     const temperatureInput = String(form.get('temperatureC') ?? '').trim()
     const brew: Brew = {
       id: editingBrew?.id ?? uid(),
       brewedAt: String(form.get('brewedAt')),
-      beanId: String(form.get('beanId')),
+      beanId,
       waterId: String(form.get('waterId')),
       recipeId: String(form.get('recipeId')),
       profileId: String(form.get('profileId')),
@@ -780,9 +884,9 @@ function JournalApp({
     try {
       const zip = new JSZip()
       const datasets: Record<string, { rows: Record<string, unknown>[]; headers: string[] }> = {
-        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'origin', 'process', 'elevation', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color', 'addedAt'] },
+        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'country', 'region', 'process', 'elevationMin', 'elevationMax', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color', 'addedAt'] },
         'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt'] },
-        'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'method', 'description', 'instructions', 'addedAt'] },
+        'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'description', 'instructions', 'addedAt'] },
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
@@ -956,20 +1060,11 @@ function JournalApp({
 
   const renderBrewRows = (items: Brew[]) => (
     items.map((brew) => {
-      const bean = beansById.get(brew.beanId)
-      const recipe = recipesById.get(brew.recipeId)
       return (
         <article className="brew-row" key={brew.id}>
           <button aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
             <span className="brew-date">{formatDate(brew.brewedAt, { month: 'short', day: '2-digit' })}</span>
-            <span className="brew-info">
-              <strong>{bean?.name ?? 'Unknown coffee'}</strong>
-              <span>{bean?.roaster ?? 'Coffee'} · {recipe?.name ?? recipe?.method ?? 'Home brew'}</span>
-            </span>
-            <span className="brew-ratio">{brew.beansG} : {brew.waterG}</span>
-            <span className="brew-tasting">
-              {brew.notes.length ? brew.notes.slice(0, 2).map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No notes yet</span>}
-            </span>
+            <span className="brew-note-preview">{brew.comments || 'No written note'}</span>
             <span className="brew-rating"><Star size={14} fill="currentColor" /> {brew.rating ? brew.rating.toFixed(1) : '—'}</span>
           </button>
         </article>
@@ -1025,17 +1120,20 @@ function JournalApp({
                           <h1>{selectedBean.name}</h1>
                           <p>{selectedBean.roaster}</p>
                         </div>
-                        <div className="bean-detail-actions">
-                          {!selectedBean.finished && <button className="button button-outline" onClick={() => markBeanFinished(selectedBean.id)} type="button">Mark finished</button>}
-                          <button className="button button-outline" onClick={() => openEditModal({ kind: 'coffee', id: selectedBean.id })} type="button">Edit</button>
-                          <button className="button button-outline" onClick={() => deleteBean(selectedBean.id)} type="button">Delete</button>
-                          <button className="button button-dark" onClick={() => openBrewForm(selectedBean.id)} type="button"><Plus size={16} /> Brew this bag</button>
-                        </div>
                       </div>
                       <div className="bean-tasting-notes">{selectedBean.notes.length ? selectedBean.notes.map((note) => <span key={note}>{note}</span>) : <span className="muted">No notes</span>}</div>
                     </div>
                   </div>
                   <div className="bean-details-content">
+                    <div className="bean-detail-grid">
+                      <DetailItem label="Country" value={selectedBean.country} />
+                      <DetailItem label="Region" value={selectedBean.region} />
+                      <DetailItem label="Farm" value={selectedBean.farm} />
+                      <DetailItem label="Processing" value={selectedBean.process} />
+                      <DetailItem label="Elevation" value={selectedBeanElevation ? `${selectedBeanElevation} masl` : ''} />
+                      <DetailItem label="Varietal" value={selectedBean.varietals.join(', ')} />
+                      <DetailItem label="Storage method" value={selectedBean.storage} />
+                    </div>
                     <div className="bean-purchase-grid">
                       <DetailItem label="Price" value={formatCurrency(selectedBean.price, data.currency)} />
                       <DetailItem label="Bag weight" value={`${selectedBean.weightG} g`} />
@@ -1044,20 +1142,16 @@ function JournalApp({
                       <DetailItem label="Added" value={selectedBean.addedAt ? formatDate(selectedBean.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
                       <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : `${selectedBean.remainingG} g remaining`} />
                     </div>
-                    <div className="detail-heading"><div><div className="eyebrow">COFFEE DETAILS</div><h2>Origin & profile</h2></div></div>
-                    <div className="bean-detail-grid">
-                      <DetailItem label="Country / region" value={selectedBean.origin} />
-                      <DetailItem label="Farm / producer" value={selectedBean.farm} />
-                      <DetailItem label="Processing" value={selectedBean.process} />
-                      <DetailItem label="Elevation" value={selectedBean.elevation ? `${selectedBean.elevation} masl` : ''} />
-                      <DetailItem label="Varietals" value={selectedBean.varietals.join(', ')} />
-                      <DetailItem label="Storage method" value={selectedBean.storage} />
-                    </div>
                     {selectedBean.remarks && <div className="bean-remarks"><span>Notes</span><p>{selectedBean.remarks}</p></div>}
+                    <div className="bean-detail-actions">
+                      <button className="button button-outline" onClick={() => toggleBeanFinished(selectedBean.id)} type="button">{selectedBean.finished ? 'Mark active' : 'Mark finished'}</button>
+                      <button className="button button-outline" onClick={() => openEditModal({ kind: 'coffee', id: selectedBean.id })} type="button">Edit</button>
+                      <button className="button button-outline" onClick={() => deleteBean(selectedBean.id)} type="button">Delete</button>
+                    </div>
                   </div>
                 </section>
                 <section className="panel bag-brews-panel">
-                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><button className="button button-outline" onClick={() => openBrewForm(selectedBean.id)} type="button">Log brew</button></div>
+                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><button className="button button-outline" disabled={selectedBean.finished} onClick={() => openBrewForm(selectedBean.id)} title={selectedBean.finished ? 'Mark this bag active to log another brew' : undefined} type="button">Log brew</button></div>
                   {selectedBeanBrews.length ? <div className="brew-list">{renderBrewRows(selectedBeanBrews)}</div> : <EmptyState title="No brews yet" text="" />}
                 </section>
               </>
@@ -1100,7 +1194,6 @@ function JournalApp({
                 <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {data.beans.length ? <div className="coffee-grid">
                   {data.beans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
-                  <button className="add-coffee-card" onClick={() => openModal('coffee')} type="button"><strong>+ Add bag</strong></button>
                 </div> : <div className="panel empty-panel bag-empty-panel"><EmptyState title="No coffee bags" text="Add a bag to start." /><button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button></div>}
               </>
             )}
@@ -1112,7 +1205,7 @@ function JournalApp({
             <PageTitle incomplete={!data.waters.length} title="Water" action={<button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>} />
             <section aria-label="Saved water" className="panel water-panel">
               <div className="water-list">
-                {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong><small>{water.addedAt ? `Added ${formatDate(water.addedAt)}` : 'Water profile'}</small></span><ArrowRight aria-hidden="true" size={15} /></button>)}
+                {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong></span><ArrowRight aria-hidden="true" size={15} /></button>)}
                 {!data.waters.length && <EmptyState title="No water saved" text="Add water to use in a brew." />}
               </div>
             </section>
@@ -1123,8 +1216,8 @@ function JournalApp({
           <div className="page-content">
             <PageTitle incomplete={!data.recipes.length} title="Recipes" action={<button className="button button-dark" onClick={() => openModal('recipe')} type="button">Add recipe</button>} />
             <section className="recipe-grid">
-              {data.recipes.map((recipe) => <RecipeCard addedAt={recipe.addedAt} brewCount={data.brews.filter((brew) => brew.recipeId === recipe.id).length} isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} onOpen={() => openRecordDetails({ kind: 'recipe', id: recipe.id })} recipe={recipe} />)}
-              {!data.recipes.length && <div className="panel empty-panel"><EmptyState title="No recipes" text="Add a recipe before brewing." /><button className="button button-light" onClick={() => openModal('recipe')} type="button">Add recipe</button></div>}
+              {data.recipes.map((recipe) => <RecipeCard brewCount={data.brews.filter((brew) => brew.recipeId === recipe.id).length} isLastUsed={recipe.id === data.lastUsedRecipeId} key={recipe.id} onOpen={() => openRecordDetails({ kind: 'recipe', id: recipe.id })} recipe={recipe} />)}
+              {!data.recipes.length && <div className="panel empty-panel recipe-empty-panel"><EmptyState title="No recipes added" text="Add a recipe before brewing." /><button className="button button-dark" onClick={() => openModal('recipe')} type="button">Add recipe</button></div>}
             </section>
           </div>
         )}
@@ -1137,7 +1230,7 @@ function JournalApp({
                 const items = data.equipment.filter((item) => item.type === kind)
                 const Icon = equipmentIcons[kind]
                 return <div className="panel gear-kind-panel" key={kind}>
-                  <div className="gear-kind-heading"><div className="gear-kind-heading-copy"><span aria-hidden="true" className="gear-kind-icon"><Icon size={16} /></span><span><strong>{equipmentLabels[kind]}{!items.length && <RequirementMark label={equipmentLabels[kind]} />}</strong><small>{items.length}</small></span></div><button aria-label={`Add ${equipmentItemLabel(kind)}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
+                  <div className="gear-kind-heading"><div className="gear-kind-heading-copy"><span aria-hidden="true" className="gear-kind-icon"><Icon size={16} /></span><span><strong>{equipmentLabels[kind]}{!items.length && <RequirementMark label={equipmentLabels[kind]} />}</strong></span></div><button aria-label={`Add ${equipmentItemLabel(kind)}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
                   {items.map((item) => <button aria-label={`View ${item.name} ${equipmentItemLabel(kind).toLowerCase()} details`} className="gear-item-row gear-item-button" key={item.id} onClick={() => openRecordDetails({ kind: 'equipment', id: item.id })} type="button"><span><strong>{item.name}</strong></span><ArrowRight aria-hidden="true" size={15} /></button>)}
                   {!items.length && <p className="gear-empty">None saved.</p>}
                 </div>
@@ -1185,7 +1278,6 @@ function JournalApp({
         <ModalShell title={`Water · ${viewedWater.name}`} onClose={() => setViewRecord(null)}>
           <div className="record-detail">
             <div className="record-fact-grid">
-              <DetailItem label="Added" value={viewedWater.addedAt ? formatDate(viewedWater.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.waterId === viewedWater.id).length)} />
             </div>
             <RecordDetailActions
@@ -1200,8 +1292,6 @@ function JournalApp({
         <ModalShell title={`Recipe · ${viewedRecipe.name}`} onClose={() => setViewRecord(null)}>
           <div className="record-detail">
             <div className="record-fact-grid">
-              <DetailItem label="Brewer" value={viewedRecipe.method} />
-              <DetailItem label="Added" value={viewedRecipe.addedAt ? formatDate(viewedRecipe.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.recipeId === viewedRecipe.id).length)} />
             </div>
             {viewedRecipe.description && <section className="record-detail-section"><div className="eyebrow">ABOUT THIS RECIPE</div><p>{viewedRecipe.description}</p></section>}
@@ -1264,39 +1354,33 @@ function JournalApp({
                   <h3>Setup</h3>
                   <p>Defaults from your previous brew. Adjust if needed.</p>
                 </div>
-                <div className="form-row two-col">
-                  <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
-                  <Field label="Coffee bag">
-                    {selectedBean && !editingBrew ? <><input name="beanId" type="hidden" value={selectedBean.id} /><div className="locked-choice">{selectedBean.name} · {selectedBean.roaster}</div></> : <select defaultValue={defaultBeanId} name="beanId" required>{data.beans.map((bean) => <option key={bean.id} value={bean.id}>{bean.name} — {bean.roaster}</option>)}</select>}
-                  </Field>
-                </div>
-                <div className="form-row two-col">
-                  <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
-                  <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name} · {recipe.method}</option>)}</select></Field>
-                </div>
+                <Field label="Coffee bag" required>
+                  {selectedBean && !editingBrew ? <><input name="beanId" type="hidden" value={selectedBean.id} /><div className="locked-choice">{selectedBean.name} · {selectedBean.roaster}</div></> : <select defaultValue={defaultBeanId} name="beanId" required>{brewableBeans.map((bean) => <option key={bean.id} value={bean.id}>{bean.name} — {bean.roaster}</option>)}</select>}
+                </Field>
+                <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
                 <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{data.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
+                <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></Field>
+                <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
+                <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} min="0" name="grindSize" placeholder="e.g. 24" step="any" type="number" /></Field>
+                <Field label="Water temperature" unit={`°${data.temperatureUnit}`}><input defaultValue={defaultBrewTemperature} min={data.temperatureUnit === 'F' ? 32 : 0} max={data.temperatureUnit === 'F' ? 212 : 100} name="temperatureC" step={data.temperatureUnit === 'F' ? 1 : 0.1} type="number" /></Field>
                 <div className="form-row two-col">
                   <Field label="Coffee dose" unit="g"><input defaultValue={defaultBrewDose} min="0.1" name="beansG" onChange={(event) => setBrewDose(Number(event.target.value))} required step="0.1" type="number" /></Field>
                   <Field label="Water" unit="g"><input defaultValue={defaultBrewWater} min="1" name="waterG" onChange={(event) => setBrewWater(Number(event.target.value))} required step="1" type="number" /></Field>
                 </div>
                 <div className="ratio-preview"><span>BREW RATIO</span><strong>1 : {brewDose > 0 ? (brewWater / brewDose).toFixed(1) : '—'}</strong><small>Water to coffee</small></div>
-                <div className="form-row two-col">
-                  <Field label="Water temperature" unit={`°${data.temperatureUnit}`}><input defaultValue={defaultBrewTemperature} min={data.temperatureUnit === 'F' ? 32 : 0} max={data.temperatureUnit === 'F' ? 212 : 100} name="temperatureC" step={data.temperatureUnit === 'F' ? 1 : 0.1} type="number" /></Field>
-                  <div className="field">
-                    <span className="field-label">Drawdown</span>
-                    <div className="drawdown-fields">
-                      <label className="drawdown-input">
-                        <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
-                        <span aria-hidden="true">min</span>
-                      </label>
-                      <label className="drawdown-input">
-                        <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
-                        <span aria-hidden="true">sec</span>
-                      </label>
-                    </div>
+                <div className="field">
+                  <span className="field-label">Drawdown</span>
+                  <div className="drawdown-fields">
+                    <label className="drawdown-input">
+                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
+                      <span aria-hidden="true">min</span>
+                    </label>
+                    <label className="drawdown-input">
+                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
+                      <span aria-hidden="true">sec</span>
+                    </label>
                   </div>
                 </div>
-                <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} min="0" name="grindSize" placeholder="e.g. 24" step="any" type="number" /></Field>
               </section>
               <section aria-label="Details for this brew" className="brew-form-section">
                 <div className="brew-form-section-heading">
@@ -1307,7 +1391,7 @@ function JournalApp({
                 <Field label="Notes"><textarea defaultValue={editingBrew?.comments ?? ''} name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
                 <div className="form-row two-col">
                   <fieldset className="rating-field">
-                    <legend className="field-label">Rating</legend>
+                    <legend className="field-label">Rating <span className="field-hint">Optional</span></legend>
                     <div className="rating-stars">
                       {[1, 2, 3, 4, 5].map((rating) => (
                         <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
@@ -1333,14 +1417,27 @@ function JournalApp({
 
           {modal === 'coffee' && (
             <form className="form-grid" onSubmit={saveBean}>
-              <div className="form-row two-col"><Field label="Coffee name"><input autoFocus defaultValue={editingBean?.name ?? ''} name="name" placeholder="e.g. La Esperanza" required /></Field><Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} name="roaster" placeholder="e.g. September Coffee" required /></Field></div>
-              <Field label="Country / region"><input defaultValue={editingBean?.origin ?? ''} name="origin" placeholder="Colombia · Huila · Pitalito" /></Field>
-              <div className="form-row two-col"><Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? ''} min="0" name="price" placeholder="24.00" required step="0.01" type="number" /></Field><Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? ''} min="1" name="weightG" placeholder="250" required type="number" /></Field></div>
+              <Field label="Country"><input autoFocus defaultValue={editingBean?.country ?? ''} name="country" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Colombia" required /></Field>
+              <Field label="Region"><input defaultValue={editingBean?.region ?? ''} name="region" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Huila" /></Field>
+              <Field label="Farm"><input defaultValue={editingBean?.farm ?? ''} name="farm" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Farm or producer" /></Field>
+              <Field label="Elevation" unit="masl">
+                <div className="range-inputs">
+                  <input aria-label="Minimum elevation" defaultValue={editingBean?.elevationMin ?? ''} min="0" name="elevationMin" placeholder="From" type="number" />
+                  <input aria-label="Maximum elevation" defaultValue={editingBean?.elevationMax ?? ''} min="0" name="elevationMax" placeholder="To" type="number" />
+                </div>
+              </Field>
+              <Field label="Varietal" required><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal and press Enter" /></Field>
+              <Field label="Processing"><input defaultValue={editingBean?.process ?? ''} name="process" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Washed" required /></Field>
+              <Field label="Roast level"><select defaultValue={editingBean?.roastLevel ?? ''} name="roastLevel" required><option value="">Choose roast</option><option>Ultra light</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field>
+              <Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} name="roaster" placeholder="e.g. September Coffee" required /></Field>
+              <Field label="Bag name"><input defaultValue={editingBean?.name ?? ''} name="name" onChange={() => { manualBeanName.current = true }} placeholder="Generated from origin and processing" required /></Field>
               <Field label="Tasting notes" hint="Separate with commas"><input defaultValue={editingBean?.notes.join(', ') ?? ''} name="notes" placeholder="Peach, jasmine, honey" /></Field>
-              <div className="form-row two-col"><Field label="Processing"><input defaultValue={editingBean?.process ?? ''} name="process" placeholder="Washed" /></Field><Field label="Elevation" unit="masl"><input defaultValue={editingBean?.elevation ?? ''} name="elevation" placeholder="1,700–1,900" /></Field></div>
-              <div className="form-row two-col"><Field label="Farm"><input defaultValue={editingBean?.farm ?? ''} name="farm" placeholder="Farm or producer" /></Field><Field label="Varietals" hint="Separate with commas"><input defaultValue={editingBean?.varietals.join(', ') ?? ''} name="varietals" placeholder="Caturra, Bourbon" /></Field></div>
-              <div className="form-row two-col"><Field label="Roast level"><select defaultValue={editingBean?.roastLevel ?? ''} name="roastLevel"><option value="">Choose roast</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field><Field label="Purchased on"><input defaultValue={editingBean?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field></div>
-              <Field label="Storage method"><input defaultValue={editingBean?.storage ?? ''} name="storage" placeholder="Airtight canister, freezer..." /></Field>
+              <div className="form-row two-col">
+                <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
+                <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} min="1" name="weightG" placeholder="250" required type="number" /></Field>
+              </div>
+              <Field label="Purchase on"><input defaultValue={editingBean?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field>
+              <Field label="Storage method"><input defaultValue={editingBean?.storage ?? data.beans[0]?.storage ?? ''} name="storage" placeholder="Airtight canister, freezer..." /></Field>
               <Field label="Additional remarks"><textarea defaultValue={editingBean?.remarks ?? ''} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingBean ? 'Save changes' : 'Add to shelf'} />
             </form>
@@ -1356,9 +1453,6 @@ function JournalApp({
           {modal === 'recipe' && (
             <form className="form-grid" onSubmit={saveRecipe}>
               <Field label="Recipe name"><input autoFocus defaultValue={editingRecipe?.name ?? ''} name="name" placeholder="My morning pour over" required /></Field>
-              {brewerItems.length
-                ? <Field label="Brewer"><select defaultValue={brewerItems.find((item) => item.name === editingRecipe?.method)?.id ?? ''} name="method" required><option disabled value="">Choose a saved brewer</option>{brewerItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                : <p className="form-hint">Add a brewer in Gear before creating a recipe.</p>}
               <Field label="Description"><textarea defaultValue={editingRecipe?.description ?? ''} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
               <Field label="Brew steps / commands" hint="One step per line"><textarea defaultValue={editingRecipe?.instructions.join('\n') ?? ''} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingRecipe ? 'Save changes' : 'Save recipe'} />
@@ -1369,7 +1463,7 @@ function JournalApp({
             <form className="form-grid" onSubmit={saveEquipmentItem}>
               <Field label={`${equipmentItemLabel(selectedEquipmentKind)} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
               <Field label="Purchase price" unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field>
-              <Field label="Purchase date"><input defaultValue={editingEquipment?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field>
+              <Field label="Purchase date"><input defaultValue={editingEquipment?.purchasedAt ?? ''} name="purchasedAt" type="date" /></Field>
               <p className="form-hint">Gear profiles are built from your saved items.</p>
               <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${equipmentItemLabel(selectedEquipmentKind).toLowerCase()}`} />
             </form>
@@ -1452,23 +1546,13 @@ function CoffeeCard({
 }) {
   const percent = Math.max(0, Math.min(100, Math.round((bean.remainingG / bean.weightG) * 100)))
   return (
-    <article
-      aria-label={`Open ${bean.name}, ${brewCount} brews`}
-      className={`coffee-card coffee-${bean.color}`}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onOpen()
-        }
-      }}
-      role="button"
-      tabIndex={0}
-    >
-      <div className="coffee-card-top"><span className="coffee-badge">{bean.roastLevel || '—'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
-      <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><p>{bean.origin || '—'}</p><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
-      <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
-      <div className="bean-progress"><span style={{ width: `${percent}%` }} /></div>
+    <article className={`coffee-card coffee-${bean.color}${bean.finished ? ' coffee-card-finished' : ''}`}>
+      <button aria-label={`Open ${bean.name}, ${brewCount} brews`} className="coffee-card-open" onClick={onOpen} type="button">
+        <div className="coffee-card-top"><span className="coffee-badge">{bean.roastLevel || '—'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
+        <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><p>{[bean.country, bean.region].filter(Boolean).join(' · ') || '—'}</p><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
+        <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
+        <div className="bean-progress"><span style={{ width: `${bean.finished ? 0 : percent}%` }} /></div>
+      </button>
     </article>
   )
 }
@@ -1480,22 +1564,20 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 function RecipeCard({
   recipe,
   isLastUsed,
-  addedAt,
   brewCount,
   onOpen,
 }: {
   recipe: Recipe
   isLastUsed: boolean
-  addedAt?: string
   brewCount: number
   onOpen: () => void
 }) {
   return (
     <button aria-label={`View ${recipe.name} recipe details`} className="panel recipe-card recipe-card-button" onClick={onOpen} type="button">
-      <div className="recipe-card-top"><span className="eyebrow">{recipe.method}</span>{isLastUsed && <span className="default-pill">Last used</span>}</div>
+      <div className="recipe-card-top"><span className="eyebrow">{recipe.instructions.length} {recipe.instructions.length === 1 ? 'step' : 'steps'}</span>{isLastUsed && <span className="default-pill">Last used</span>}</div>
       <h2>{recipe.name}</h2>
       <p className="recipe-description">{recipe.description || `${recipe.instructions.length} brew steps`}</p>
-      <span className="recipe-card-footer"><span>{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span><span>{addedAt ? `Added ${formatDate(addedAt)}` : 'Added date not recorded'}</span><ArrowRight aria-hidden="true" size={15} /></span>
+      <span className="recipe-card-footer"><span>{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span><ArrowRight aria-hidden="true" size={15} /></span>
     </button>
   )
 }
@@ -1522,10 +1604,10 @@ function BrewDetails({
     <div className="brew-detail">
       <div className="brew-detail-rating">{brew.rating ? <><Star size={16} fill="currentColor" /> {brew.rating} / 5</> : 'Not rated'}</div>
       <section className="brew-detail-section">
-        <div className="eyebrow">THE RECIPE</div>
-        <h3>{recipe?.name ?? 'Recipe unavailable'}</h3>
-        <p>{recipe?.method ?? 'Brewer not recorded'}{recipe?.description ? ` · ${recipe.description}` : ''}</p>
-        {recipe?.instructions.length ? <ol className="command-list">{recipe.instructions.map((step, index) => <li key={`${brew.id}-step-${index}`}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol> : <p className="muted">No steps saved.</p>}
+        <div className="eyebrow">FLAVOUR & TASTING NOTES</div>
+        <div className="bean-tasting-notes">{brew.notes.length ? brew.notes.map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No tasting notes saved.</span>}</div>
+        {brew.comments && <p className="brew-comment">“{brew.comments}”</p>}
+        {brew.nextSteps && <div className="next-step"><strong>Next time</strong><span>{brew.nextSteps}</span></div>}
       </section>
       <section className="brew-detail-section">
         <div className="eyebrow">BREW PARAMETERS</div>
@@ -1541,15 +1623,15 @@ function BrewDetails({
         </div>
       </section>
       <section className="brew-detail-section">
+        <div className="eyebrow">RECIPE</div>
+        <h3>{recipe?.name ?? 'Recipe unavailable'}</h3>
+        {recipe?.description && <p>{recipe.description}</p>}
+        {recipe?.instructions.length ? <ol className="command-list">{recipe.instructions.map((step, index) => <li key={`${brew.id}-step-${index}`}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol> : <p className="muted">No steps saved.</p>}
+      </section>
+      <section className="brew-detail-section">
         <div className="eyebrow">GEAR PROFILE</div>
         <h3>{profile?.name ?? 'Profile unavailable'}</h3>
         <div className="gear-tags">{gear.map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</div>
-      </section>
-      <section className="brew-detail-section">
-        <div className="eyebrow">IN THE CUP</div>
-        <div className="bean-tasting-notes">{brew.notes.length ? brew.notes.map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No tasting notes saved.</span>}</div>
-        {brew.comments && <p className="brew-comment">“{brew.comments}”</p>}
-        {brew.nextSteps && <div className="next-step"><strong>Next time</strong><span>{brew.nextSteps}</span></div>}
       </section>
     </div>
   )
@@ -1567,8 +1649,58 @@ function EmptyState({ title, text }: { title: string; text?: string }) {
   return <div className="empty-state"><strong>{title}</strong>{text && <p>{text}</p>}</div>
 }
 
-function Field({ label, unit, hint, children }: { label: string; unit?: string; hint?: string; children: ReactNode }) {
-  return <label className="field"><span className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}{unit && <span className="field-unit">{unit}</span>}</span>{children}</label>
+function TagInput({ initialValues, name, placeholder }: { initialValues: string[]; name: string; placeholder: string }) {
+  const [values, setValues] = useState(initialValues)
+  const [draft, setDraft] = useState('')
+
+  const addValues = (value: string) => {
+    const additions = value.split(',').map((item) => item.trim()).filter(Boolean)
+    if (!additions.length) return
+    setValues((current) => {
+      const seen = new Set(current.map((item) => item.toLowerCase()))
+      return [...current, ...additions.filter((item) => {
+        const key = item.toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })]
+    })
+    setDraft('')
+  }
+
+  return (
+    <div className="tag-input-control">
+      {values.length > 0 && <div className="tag-input-chips">{values.map((value) => (
+        <span className="tag-input-chip" key={value}>
+          {value}
+          <button aria-label={`Remove ${value}`} onClick={() => setValues((current) => current.filter((item) => item !== value))} type="button">×</button>
+        </span>
+      ))}</div>}
+      <input
+        autoComplete="off"
+        name={`${name}Entry`}
+        onBlur={() => addValues(draft)}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ',') {
+            event.preventDefault()
+            addValues(draft)
+          } else if (event.key === 'Backspace' && !draft && values.length) {
+            setValues((current) => current.slice(0, -1))
+          }
+        }}
+        placeholder={placeholder}
+        required={values.length === 0}
+        type="text"
+        value={draft}
+      />
+      <input name={name} type="hidden" value={values.join(', ')} />
+    </div>
+  )
+}
+
+function Field({ label, unit, hint, required = false, children }: { label: string; unit?: string; hint?: string; required?: boolean; children: ReactNode }) {
+  return <label className={`field${required ? ' field-required' : ''}`}><span className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}{unit && <span className="field-unit">{unit}</span>}</span>{children}</label>
 }
 
 function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLabel: string }) {

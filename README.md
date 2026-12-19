@@ -46,11 +46,12 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Manage water on its own tab, recorded by name or kind.
 - View the signed-in email and set temperature units and journal currency in settings; new journals default to Celsius and SGD.
 - Permanently delete the account and all associated journal and sign-in data from settings.
-- Add coffee bags with derived cost per gram.
-- Open a coffee bag to see its complete origin, elevation, process, varietals, storage, and connected brew history.
-- Add gear with purchase prices and dates; saved brewers populate recipe choices.
+- Add coffee bags with generated, editable names; structured origin and elevation fields; and derived cost per gram.
+- Mark coffee bags finished or active with a toggle; finished bags are dimmed and cannot be used for new brews.
+- Open a coffee bag to see its origin, process, varietals, storage, purchase details, and connected brew history.
+- Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
-- Keep recipes on their own page, including step-by-step brew commands.
+- Keep recipes independent from gear profiles, with descriptions and step-by-step brew commands.
 - Log a brew from a coffee bag, with the last-used water, recipe, and gear profile selected by default.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
 - Export the journal as a ZIP containing related CSV files.

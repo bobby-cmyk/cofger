@@ -2,9 +2,11 @@ export type CoffeeBean = {
   id: string
   name: string
   roaster: string
-  origin: string
+  country: string
+  region: string
   process: string
-  elevation: string
+  elevationMin?: number
+  elevationMax?: number
   varietals: string[]
   notes: string[]
   farm: string
@@ -29,7 +31,6 @@ export type WaterProduct = {
 export type Recipe = {
   id: string
   name: string
-  method: string
   description: string
   instructions: string[]
   addedAt?: string
