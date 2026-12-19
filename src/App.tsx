@@ -7,6 +7,7 @@ import {
   Funnel,
   Plus,
   Scale,
+  Settings,
   Star,
 } from 'lucide-react'
 import {
@@ -958,7 +959,7 @@ function JournalApp({
             <span className="topbar-greeting">{data.displayName.trim() ? `Hi, ${data.displayName.trim()}` : 'Hi'}</span>
           </div>
           <div className="topbar-actions">
-            <button className="settings-button" onClick={() => openModal('settings')} type="button">Settings</button>
+            <button aria-label="Settings" className="settings-button" onClick={() => openModal('settings')} title="Settings" type="button"><Settings aria-hidden="true" size={16} /></button>
           </div>
         </header>
 
