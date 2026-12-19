@@ -72,7 +72,7 @@ type StoredCoffeeBean = Omit<CoffeeBean, 'country' | 'region' | 'elevationMin' |
   elevationMax?: unknown
   varietals?: unknown
 }
-type StoredRecipe = Omit<Recipe, 'instructions'> & { instructions?: string[]; method?: unknown }
+type StoredRecipe = Omit<Recipe, 'instructions'> & { instructions?: string[] | string; method?: unknown }
 type StoredAppData = Omit<Partial<AppData>, 'beans' | 'recipes'> & {
   beans?: StoredCoffeeBean[]
   recipes?: StoredRecipe[]
@@ -139,9 +139,14 @@ function normalizeJournalData(stored: StoredAppData): AppData {
     recipes: storedRecipes.map((recipe) => {
       const normalizedRecipe = { ...recipe }
       delete normalizedRecipe.method
+      const instructions = Array.isArray(recipe.instructions)
+        ? recipe.instructions.filter((step): step is string => typeof step === 'string').join('\n')
+        : typeof recipe.instructions === 'string'
+          ? recipe.instructions
+          : recipe.description ?? ''
       return {
         ...normalizedRecipe,
-        instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
+        instructions,
       }
     }),
     waters: (normalized.waters ?? base.waters).map((water) => ({ ...water })),
@@ -755,7 +760,7 @@ function JournalApp({
       id: editingRecipe?.id ?? uid(),
       name: String(form.get('name')).trim(),
       description: String(form.get('description') ?? '').trim(),
-      instructions: String(form.get('instructions') ?? '').split('\n').map((step) => step.trim()).filter(Boolean),
+      instructions: String(form.get('instructions') ?? '').trim(),
       addedAt: recordAddedAt(editingRecipe),
     }
     setData((current) => ({
@@ -1300,10 +1305,8 @@ function JournalApp({
             </div>
             {viewedRecipe.description && <section className="record-detail-section"><div className="eyebrow">ABOUT THIS RECIPE</div><p>{viewedRecipe.description}</p></section>}
             <section className="record-detail-section">
-              <div className="eyebrow">BREW STEPS</div>
-              {viewedRecipe.instructions.length
-                ? <ol className="recipe-detail-steps">{viewedRecipe.instructions.map((step, index) => <li key={`${viewedRecipe.id}-${index}`}>{step}</li>)}</ol>
-                : <p>No brew steps added yet.</p>}
+              <div className="eyebrow">BREW INSTRUCTIONS</div>
+              <p className="recipe-instructions-text">{viewedRecipe.instructions || 'No brew instructions added yet.'}</p>
             </section>
             <RecordDetailActions
               onDelete={() => deleteRecipe(viewedRecipe.id)}
@@ -1458,7 +1461,7 @@ function JournalApp({
             <form className="form-grid" onSubmit={saveRecipe}>
               <Field label="Recipe name"><input autoFocus defaultValue={editingRecipe?.name ?? ''} name="name" placeholder="My morning pour over" required /></Field>
               <Field label="Description"><textarea defaultValue={editingRecipe?.description ?? ''} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
-              <Field label="Brew steps / commands" hint="One step per line"><textarea defaultValue={editingRecipe?.instructions.join('\n') ?? ''} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
+              <Field label="Brew instructions"><textarea defaultValue={editingRecipe?.instructions ?? ''} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingRecipe ? 'Save changes' : 'Save recipe'} />
             </form>
           )}
@@ -1578,10 +1581,10 @@ function RecipeCard({
 }) {
   return (
     <button aria-label={`View ${recipe.name} recipe details`} className="panel recipe-card recipe-card-button" onClick={onOpen} type="button">
-      <div className="recipe-card-top"><span className="eyebrow">{recipe.instructions.length} {recipe.instructions.length === 1 ? 'step' : 'steps'}</span>{isLastUsed && <span className="default-pill">Last used</span>}</div>
+      {isLastUsed && <div className="recipe-card-top"><span className="default-pill">Last used</span></div>}
       <h2>{recipe.name}</h2>
-      <p className="recipe-description">{recipe.description || `${recipe.instructions.length} brew steps`}</p>
-      <span className="recipe-card-footer"><span>{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span><ArrowRight aria-hidden="true" size={15} /></span>
+      {recipe.description && <p className="recipe-description">{recipe.description}</p>}
+      <span className="recipe-card-footer"><span>{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></span>
     </button>
   )
 }
@@ -1630,7 +1633,7 @@ function BrewDetails({
         <div className="eyebrow">RECIPE</div>
         <h3>{recipe?.name ?? 'Recipe unavailable'}</h3>
         {recipe?.description && <p>{recipe.description}</p>}
-        {recipe?.instructions.length ? <ol className="command-list">{recipe.instructions.map((step, index) => <li key={`${brew.id}-step-${index}`}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol> : <p className="muted">No steps saved.</p>}
+        <p className="recipe-instructions-text">{recipe?.instructions || 'No brew instructions saved.'}</p>
       </section>
       <section className="brew-detail-section">
         <div className="eyebrow">GEAR PROFILE</div>

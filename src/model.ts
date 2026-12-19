@@ -32,7 +32,7 @@ export type Recipe = {
   id: string
   name: string
   description: string
-  instructions: string[]
+  instructions: string
   addedAt?: string
 }
 

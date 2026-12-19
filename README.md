@@ -51,7 +51,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Open a coffee bag to see its origin, process, varietals, storage, purchase details, and connected brew history.
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
-- Keep recipes independent from gear profiles, with descriptions and step-by-step brew commands.
+- Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
 - Log a brew from a coffee bag, with the last-used water, recipe, and gear profile selected by default.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
 - Export the journal as a ZIP containing related CSV files.
