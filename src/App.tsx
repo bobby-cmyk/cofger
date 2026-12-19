@@ -1478,9 +1478,12 @@ function JournalApp({
       )}
 
       {viewedRecipe && (
-        <ModalShell title={`Recipe · ${viewedRecipe.name}`} onClose={closeRecordDetails}>
+        <ModalShell
+          headerAction={returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
+          title={`Recipe · ${viewedRecipe.name}`}
+          onClose={closeRecordDetails}
+        >
           <div className="record-detail">
-            {returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.recipeId === viewedRecipe.id).length)} />
             </div>
@@ -1489,10 +1492,12 @@ function JournalApp({
               <div className="eyebrow">BREW INSTRUCTIONS</div>
               <p className="recipe-instructions-text">{viewedRecipe.instructions || 'No brew instructions added yet.'}</p>
             </section>
-            <RecordDetailActions
-              onDelete={() => deleteRecipe(viewedRecipe.id)}
-              onEdit={() => openEditModal({ kind: 'recipe', id: viewedRecipe.id })}
-            />
+            {!returnToBrewId && (
+              <RecordDetailActions
+                onDelete={() => deleteRecipe(viewedRecipe.id)}
+                onEdit={() => openEditModal({ kind: 'recipe', id: viewedRecipe.id })}
+              />
+            )}
           </div>
         </ModalShell>
       )}
@@ -1515,9 +1520,12 @@ function JournalApp({
       )}
 
       {viewedProfile && (
-        <ModalShell title={`Gear profile · ${viewedProfile.name}`} onClose={closeRecordDetails}>
+        <ModalShell
+          headerAction={returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
+          title={`Gear profile · ${viewedProfile.name}`}
+          onClose={closeRecordDetails}
+        >
           <div className="record-detail">
-            {returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.profileId === viewedProfile.id).length)} />
               <DetailItem label="Status" value={viewedProfile.id === previousBrew?.profileId ? 'Last used' : 'Saved profile'} />
@@ -1526,10 +1534,12 @@ function JournalApp({
               <div className="eyebrow">GEAR IN THIS PROFILE</div>
               <div className="gear-tags record-detail-gear">{viewedProfile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</div>
             </section>
-            <RecordDetailActions
-              onDelete={() => deleteProfile(viewedProfile.id)}
-              onEdit={() => openEditModal({ kind: 'profile', id: viewedProfile.id })}
-            />
+            {!returnToBrewId && (
+              <RecordDetailActions
+                onDelete={() => deleteProfile(viewedProfile.id)}
+                onEdit={() => openEditModal({ kind: 'profile', id: viewedProfile.id })}
+              />
+            )}
           </div>
         </ModalShell>
       )}
@@ -1992,11 +2002,17 @@ function RecordDetailActions({ onEdit, onDelete }: { onEdit: () => void; onDelet
   )
 }
 
-function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function ModalShell({ title, onClose, children, headerAction }: { title: string; onClose: () => void; children: ReactNode; headerAction?: ReactNode }) {
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-labelledby="modal-title" aria-modal="true" className="modal" role="dialog">
-        <header className="modal-header"><h2 id="modal-title">{title}</h2><button aria-label="Close dialog" className="modal-close" onClick={onClose} type="button">×</button></header>
+        <header className="modal-header">
+          <h2 id="modal-title">{title}</h2>
+          <div className="modal-header-actions">
+            {headerAction}
+            <button aria-label="Close dialog" className="modal-close" onClick={onClose} type="button">×</button>
+          </div>
+        </header>
         <div className="modal-body">{children}</div>
       </section>
     </div>
