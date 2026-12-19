@@ -468,6 +468,7 @@ function JournalApp({
   const [selectedBeanId, setSelectedBeanId] = useState<string | null>(null)
   const [viewBrewId, setViewBrewId] = useState<string | null>(null)
   const [viewRecord, setViewRecord] = useState<DetailTarget | null>(null)
+  const [returnToBrewId, setReturnToBrewId] = useState<string | null>(null)
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
   const [brewNotes, setBrewNotes] = useState<string[]>([])
   const [brewRating, setBrewRating] = useState(0)
@@ -569,6 +570,7 @@ function JournalApp({
         setEditingRecord(null)
         setViewBrewId(null)
         setViewRecord(null)
+        setReturnToBrewId(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -638,6 +640,7 @@ function JournalApp({
     setActiveSection(section)
     setViewBrewId(null)
     setViewRecord(null)
+    setReturnToBrewId(null)
     if (section === 'coffee') setSelectedBeanId(null)
   }
 
@@ -647,6 +650,7 @@ function JournalApp({
     if (next === 'coffee') manualBeanName.current = false
     setViewBrewId(null)
     setViewRecord(null)
+    setReturnToBrewId(null)
     setEditingRecord(edit ?? null)
     setBrewNotes(brewToEdit?.notes ?? [])
     setBrewRating(brewToEdit?.rating ?? 0)
@@ -674,6 +678,27 @@ function JournalApp({
   const openRecordDetails = (record: DetailTarget) => {
     setViewBrewId(null)
     setViewRecord(record)
+    setReturnToBrewId(null)
+  }
+
+  const openRelatedRecordFromBrew = (brewId: string, record: DetailTarget) => {
+    setViewBrewId(null)
+    setViewRecord(record)
+    setReturnToBrewId(brewId)
+  }
+
+  const returnToBrew = () => {
+    if (!returnToBrewId) return
+    const brew = data.brews.find((currentBrew) => currentBrew.id === returnToBrewId)
+    setViewRecord(null)
+    setViewBrewId(brew?.id ?? null)
+    setReturnToBrewId(null)
+    if (!brew) setToast('This brew is no longer available.')
+  }
+
+  const closeRecordDetails = () => {
+    setViewRecord(null)
+    setReturnToBrewId(null)
   }
 
   const openEditModal = (record: EditTarget) => {
@@ -1218,6 +1243,7 @@ function JournalApp({
 
   const openBrewDetails = (brewId: string) => {
     setViewBrewId(brewId)
+    setReturnToBrewId(null)
   }
 
   const renderBrewRows = (items: Brew[]) => (
@@ -1422,8 +1448,8 @@ function JournalApp({
             <BrewDetails
               brew={selectedBrew}
               bean={beansById.get(selectedBrew.beanId)}
-              onOpenProfile={() => openRecordDetails({ kind: 'profile', id: selectedBrew.profileId })}
-              onOpenRecipe={() => openRecordDetails({ kind: 'recipe', id: selectedBrew.recipeId })}
+              onOpenProfile={() => openRelatedRecordFromBrew(selectedBrew.id, { kind: 'profile', id: selectedBrew.profileId })}
+              onOpenRecipe={() => openRelatedRecordFromBrew(selectedBrew.id, { kind: 'recipe', id: selectedBrew.recipeId })}
               profile={profilesById.get(selectedBrew.profileId)}
               recipe={recipesById.get(selectedBrew.recipeId)}
               temperatureUnit={data.temperatureUnit}
@@ -1452,8 +1478,9 @@ function JournalApp({
       )}
 
       {viewedRecipe && (
-        <ModalShell title={`Recipe · ${viewedRecipe.name}`} onClose={() => setViewRecord(null)}>
+        <ModalShell title={`Recipe · ${viewedRecipe.name}`} onClose={closeRecordDetails}>
           <div className="record-detail">
+            {returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.recipeId === viewedRecipe.id).length)} />
             </div>
@@ -1488,8 +1515,9 @@ function JournalApp({
       )}
 
       {viewedProfile && (
-        <ModalShell title={`Gear profile · ${viewedProfile.name}`} onClose={() => setViewRecord(null)}>
+        <ModalShell title={`Gear profile · ${viewedProfile.name}`} onClose={closeRecordDetails}>
           <div className="record-detail">
+            {returnToBrewId && <button className="back-link back-to-brew" onClick={returnToBrew} type="button">Back to brew</button>}
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.profileId === viewedProfile.id).length)} />
               <DetailItem label="Status" value={viewedProfile.id === previousBrew?.profileId ? 'Last used' : 'Saved profile'} />

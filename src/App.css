@@ -151,6 +151,7 @@ h1, h2, h3, p { margin-top: 0; }
 .bag-empty-panel { display: grid; justify-items: center; padding-bottom: 22px; }
 .recipe-empty-panel { grid-column: 1 / -1; display: grid; justify-items: center; padding-bottom: 22px; text-align: center; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin: -10px 0 19px; padding: 5px 0; border: 0; color: #788273; background: none; font-size: 10px; }
+.back-link.back-to-brew { justify-self: start; margin: 0 0 2px; cursor: pointer; }
 .back-link:hover { color: #384b38; }
 .bean-detail-card { overflow: hidden; margin-bottom: 14px; border: 1px solid #e8e9e3; border-radius: 10px; background: #fff; }
 .bean-detail-hero { display: grid; grid-template-columns: minmax(190px, .7fr) minmax(0, 1.3fr); overflow: hidden; }
