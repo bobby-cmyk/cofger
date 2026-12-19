@@ -713,7 +713,11 @@ function JournalApp({
       ...current,
       beans: current.beans.map((currentBean) => {
         if (currentBean.id !== beanId) return currentBean
-        return { ...currentBean, finished }
+        if (finished) return { ...currentBean, finished: true }
+        const remainingG = currentBean.remainingG > 0
+          ? currentBean.remainingG
+          : Math.max(0, currentBean.weightG - current.brews.reduce((total, brew) => brew.beanId === beanId ? total + brew.beansG : total, 0))
+        return { ...currentBean, finished: false, remainingG }
       }),
     }))
     setToast(finished ? 'Coffee bag marked finished' : 'Coffee bag marked active')
