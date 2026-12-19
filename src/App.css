@@ -322,12 +322,23 @@ h1, h2, h3, p { margin-top: 0; }
 .note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 35%, white); }
 .form-hint { margin: -2px 0 0; color: #999e94; font-size: 9px; line-height: 1.5; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #eceee7; }
-.settings-units { display: grid; gap: 13px; padding-top: 14px; border-top: 1px solid #eceee7; }
-.settings-units h3 { margin: 0; color: #4a5447; font-size: 12px; font-weight: 600; }
-.settings-export { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid #bbb; }
-.settings-export h3 { margin: 0; font-size: 13px; }
-.settings-export p { margin: 0; color: #555; font-size: 11px; line-height: 1.45; }
-.settings-export-button { justify-self: start; min-width: max-content; white-space: nowrap; }
+.settings-layout { display: grid; gap: 16px; }
+.settings-preferences { gap: 13px; }
+.settings-section { display: grid; gap: 12px; }
+.settings-section > h3 { margin: 0; font-size: 14px; }
+.settings-units { display: grid; gap: 11px; padding-top: 12px; border-top: 1px solid #bbb; }
+.settings-units h4 { margin: 0; color: #555; font-size: 11px; font-weight: 600; }
+.settings-account { padding-top: 14px; border-top: 1px solid #bbb; }
+.settings-account-email { display: grid; gap: 3px; }
+.settings-account-email > span { color: #666; font-size: 10px; }
+.settings-account-email > strong { overflow-wrap: anywhere; color: #111; font-size: 11px; font-weight: 600; }
+.settings-account-actions { display: grid; justify-items: start; gap: 11px; }
+.settings-account-actions > .button, .settings-account-export > .button, .settings-account-delete > .button { min-width: 132px; }
+.settings-account-export { display: grid; justify-items: start; gap: 6px; }
+.settings-account-export p, .settings-account-delete p { margin: 0; color: #555; font-size: 10px; line-height: 1.45; }
+.settings-account-delete { display: grid; justify-items: start; gap: 8px; width: 100%; padding: 11px 0; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+.settings-delete-button { justify-self: start; border-color: #a34e43; color: #a34e43; }
+.settings-account-delete .form-error, .settings-account-actions > .form-error { margin: 0; }
 .settings-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 7px; color: #677661; background: #f0f3ed; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }
@@ -525,7 +536,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .topbar { height: 52px; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid #111; }
 .topbar-brand { display: flex; min-width: 0; align-items: baseline; gap: 12px; }
 .topbar-brand-name { flex: 0 0 auto; font-size: 15px; letter-spacing: -.3px; }
-.topbar-greeting { overflow: hidden; color: #555; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-actions { gap: 8px; margin-left: auto; }
 .settings-button { display: none; }
 .page-content { max-width: 1100px; padding: 26px 24px; }
@@ -548,6 +558,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 }
 .button-dark, .nav-item.active { border-color: #111; color: #fff !important; background: #111 !important; }
 .button-light, .button-outline, .export-button, .settings-button { border-color: #111; color: #111; background: #fff; }
+.settings-delete-button { border-color: #a34e43 !important; color: #a34e43 !important; }
 .panel-heading h2 { color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 600; }
 .eyebrow, .workspace-label, .breadcrumb, .page-subtitle { display: none; }
 .coffee-card { display: flex; flex-direction: column; border-color: #111; }
@@ -638,7 +649,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .topbar { justify-content: space-between; height: 48px; padding: 0 14px; }
   .topbar-brand { gap: 7px; }
   .topbar-brand-name { font-size: 14px; }
-  .topbar-greeting { font-size: 11px; }
   .settings-button { display: inline-flex; width: 34px; min-width: 34px; align-items: center; justify-content: center; padding: 0; }
   .topbar-actions { gap: 6px; }
   .page-content { padding: 20px 14px; }

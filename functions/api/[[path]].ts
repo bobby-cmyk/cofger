@@ -13,6 +13,7 @@ interface D1Statement {
 
 interface D1Database {
   prepare(query: string): D1Statement
+  batch(statements: D1Statement[]): Promise<D1Result[]>
 }
 
 interface Env {
@@ -64,7 +65,6 @@ function isAppData(value: unknown): value is AppData {
   if (!isRecord(value)) return false
   return (
     typeof value.currency === 'string' &&
-    typeof value.displayName === 'string' &&
     ['beans', 'waters', 'recipes', 'equipment', 'profiles', 'brews'].every((key) => Array.isArray(value[key])) &&
     ['lastUsedRecipeId', 'lastUsedProfileId', 'lastUsedBeanId', 'lastUsedWaterId'].every(
       (key) => typeof value[key] === 'string',
@@ -307,6 +307,27 @@ async function journalEndpoint(request: Request, env: Env): Promise<Response> {
   return jsonResponse({ savedAt: now })
 }
 
+async function deleteAccount(request: Request, env: Env): Promise<Response> {
+  if (!hasExpectedOrigin(request, env)) return errorResponse('Request origin is not allowed.', 403)
+  const user = await getSession(request, env)
+  if (!user) return errorResponse('Sign in to access your account.', 401)
+
+  const results = await env.DB.batch([
+    env.DB.prepare('DELETE FROM magic_links WHERE email = ?').bind(user.email),
+    env.DB.prepare('DELETE FROM login_requests WHERE email = ?').bind(user.email),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+  ])
+  if (results.some((result) => !result.success)) {
+    throw new Error('The database did not complete account deletion.')
+  }
+
+  return jsonResponse(
+    { ok: true },
+    200,
+    { 'Set-Cookie': sessionCookie('', request, 0) },
+  )
+}
+
 export async function onRequest({ request, env }: RequestContext): Promise<Response> {
   const { pathname } = new URL(request.url)
 
@@ -335,6 +356,11 @@ export async function onRequest({ request, env }: RequestContext): Promise<Respo
         200,
         { 'Set-Cookie': sessionCookie('', request, 0) },
       )
+    }
+
+    if (pathname === '/api/account') {
+      if (request.method !== 'DELETE') return errorResponse('Method not allowed.', 405)
+      return await deleteAccount(request, env)
     }
 
     if (pathname === '/api/journal') return await journalEndpoint(request, env)

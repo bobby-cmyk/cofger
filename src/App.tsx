@@ -64,6 +64,7 @@ type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
 
 const STORAGE_KEY = 'cofger.v1'
 const beanColors = ['clay', 'sage', 'ochre']
+type StoredAppData = Partial<AppData> & { displayName?: unknown; cafeTastings?: unknown }
 
 const wheelGroups = [
   { name: 'Floral', color: '#c69bd1', selectable: true, notes: [] },
@@ -78,27 +79,32 @@ const wheelGroups = [
   { name: 'Main Tastes (2)', color: '#8497b2', selectable: false, notes: ['Salty', 'Sour', 'Sweet', 'Bitter', 'Umami'] },
 ]
 
+function normalizeJournalData(stored: StoredAppData): AppData {
+  const normalized = { ...stored }
+  delete normalized.displayName
+  delete normalized.cafeTastings
+  const base = initialData()
+  return {
+    ...base,
+    ...normalized,
+    temperatureUnit: normalized.temperatureUnit === 'F' ? 'F' : 'C',
+    recipes: (normalized.recipes ?? base.recipes).map((recipe) => ({
+      ...recipe,
+      instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
+    })),
+    waters: (normalized.waters ?? base.waters).map((water) => ({ ...water })),
+    equipment: (normalized.equipment ?? base.equipment).map((item) => ({
+      ...item,
+      type: item.type === 'Brewer' ? 'Brew method' : item.type,
+    })),
+  }
+}
+
 function readData(): AppData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (!saved) return initialData()
-    const stored = JSON.parse(saved) as Partial<AppData> & { cafeTastings?: unknown }
-    delete stored.cafeTastings
-    const base = initialData()
-    return {
-      ...base,
-      ...stored,
-      temperatureUnit: stored.temperatureUnit === 'F' ? 'F' : 'C',
-      recipes: (stored.recipes ?? base.recipes).map((recipe) => ({
-        ...recipe,
-        instructions: recipe.instructions ?? (recipe.description ? [recipe.description] : []),
-      })),
-      waters: (stored.waters ?? base.waters).map((water) => ({ ...water })),
-      equipment: (stored.equipment ?? base.equipment).map((item) => ({
-        ...item,
-        type: item.type === 'Brewer' ? 'Brew method' : item.type,
-      })),
-    }
+    return normalizeJournalData(JSON.parse(saved) as StoredAppData)
   } catch (error) {
     console.error('Could not read saved coffee journal data.', error)
     return initialData()
@@ -267,11 +273,15 @@ function TastingWheel({
 
 function JournalApp({
   initialJournal,
+  user,
   onSignOut,
+  onDeleteAccount,
   syncWarning,
 }: {
   initialJournal: AppData
+  user: JournalUser
   onSignOut: () => Promise<void>
+  onDeleteAccount: () => Promise<void>
   syncWarning: string
 }) {
   const [data, setData] = useState<AppData>(() => ({
@@ -294,8 +304,11 @@ function JournalApp({
   const [saveError, setSaveError] = useState('')
   const [retrySave, setRetrySave] = useState(0)
   const [signOutError, setSignOutError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const firstSave = useRef(true)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  const pendingSaveTimer = useRef<number | null>(null)
 
   const saveJournal = useCallback((snapshot: AppData) => {
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
@@ -317,14 +330,19 @@ function JournalApp({
     }
 
     const timer = window.setTimeout(() => {
+      pendingSaveTimer.current = null
       void saveJournal(data).then(() => {
         setSaveError('')
       }).catch((error: unknown) => {
         setSaveError(error instanceof Error ? error.message : 'Could not save your journal.')
       })
     }, 500)
+    pendingSaveTimer.current = timer
 
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      if (pendingSaveTimer.current === timer) pendingSaveTimer.current = null
+    }
   }, [data, retrySave, saveJournal])
 
   async function saveBeforeSignOut() {
@@ -335,6 +353,31 @@ function JournalApp({
       await onSignOut()
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : 'Could not save your journal before signing out.')
+    }
+  }
+
+  async function deleteAccount() {
+    const confirmed = window.confirm(
+      `Permanently delete the account for ${user.email} and all journal data? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    setDeleteError('')
+    setDeleteBusy(true)
+    if (pendingSaveTimer.current !== null) {
+      window.clearTimeout(pendingSaveTimer.current)
+      pendingSaveTimer.current = null
+    }
+
+    try {
+      await saveQueue.current.catch((error: unknown) => {
+        console.error('A journal save failed before account deletion.', error)
+      })
+      await onDeleteAccount()
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Could not delete the account.')
+      setDeleteBusy(false)
+      setRetrySave((current) => current + 1)
     }
   }
 
@@ -743,7 +786,7 @@ function JournalApp({
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
-        'profile.csv': { rows: [{ displayName: data.displayName, currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['displayName', 'currency', 'temperatureUnit'] },
+        'profile.csv': { rows: [{ currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['currency', 'temperatureUnit'] },
       }
       for (const [fileName, dataset] of Object.entries(datasets)) zip.file(fileName, createCsv(dataset.rows, dataset.headers))
       const blob = await zip.generateAsync({ type: 'blob' })
@@ -767,7 +810,6 @@ function JournalApp({
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const currency = String(formData.get('currency'))
-    const displayName = String(formData.get('displayName') ?? '').trim()
     const temperatureUnitValue = String(formData.get('temperatureUnit'))
     if (temperatureUnitValue !== 'C' && temperatureUnitValue !== 'F') {
       setToast('Choose a temperature unit.')
@@ -776,7 +818,7 @@ function JournalApp({
     const temperatureUnit: TemperatureUnit = temperatureUnitValue
     const hasEntries = data.beans.length > 0 || data.equipment.some((item) => item.price != null)
     if (hasEntries && currency !== data.currency && !window.confirm('Existing prices will not be converted. Continue with the new display currency?')) return
-    setData((current) => ({ ...current, currency, displayName, temperatureUnit }))
+    setData((current) => ({ ...current, currency, temperatureUnit }))
     pushToast('Preferences updated')
   }
 
@@ -956,7 +998,6 @@ function JournalApp({
         <header className="topbar">
           <div className="topbar-brand">
             <strong className="topbar-brand-name">cofger</strong>
-            <span className="topbar-greeting">{data.displayName.trim() ? `Hi, ${data.displayName.trim()}` : 'Hi'}</span>
           </div>
           <div className="topbar-actions">
             <button aria-label="Settings" className="settings-button" onClick={() => openModal('settings')} title="Settings" type="button"><Settings aria-hidden="true" size={16} /></button>
@@ -1344,31 +1385,54 @@ function JournalApp({
           )}
 
           {modal === 'settings' && (
-            <form className="form-grid" onSubmit={updatePreferences}>
-              <Field label="Display name"><input autoComplete="nickname" defaultValue={data.displayName} maxLength={40} name="displayName" placeholder="How should we greet you?" /></Field>
-              <section aria-labelledby="settings-units-title" className="settings-units">
-                <h3 id="settings-units-title">Units</h3>
-                <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
-                <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
-                <p className="form-hint">Changing currency won’t convert existing values.</p>
+            <div className="settings-layout">
+              <form className="form-grid settings-preferences" onSubmit={updatePreferences}>
+                <section aria-labelledby="settings-preferences-title" className="settings-section">
+                  <h3 id="settings-preferences-title">Preferences</h3>
+                  <section aria-labelledby="settings-units-title" className="settings-units">
+                    <h4 id="settings-units-title">Units</h4>
+                    <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
+                    <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
+                    <p className="form-hint">Changing currency won’t convert existing values.</p>
+                  </section>
+                </section>
+                <FormActions onCancel={closeModal} submitLabel="Save preferences" />
+              </form>
+              <section aria-labelledby="settings-account-title" className="settings-section settings-account">
+                <h3 id="settings-account-title">Account</h3>
+                <div className="settings-account-email"><span>Signed in as</span><strong>{user.email}</strong></div>
+                <div className="settings-account-actions">
+                  <div className="settings-account-export">
+                    <button className="button button-outline" disabled={deleteBusy} onClick={() => void exportData()} type="button">Export data</button>
+                    <p>Download your journal as a ZIP of CSV files.</p>
+                  </div>
+                  <div className="settings-account-delete">
+                    <p id="settings-delete-warning">Permanently remove your account, journal, and sign-in data. This can’t be undone.</p>
+                    <button
+                      aria-describedby="settings-delete-warning"
+                      className="button button-outline settings-delete-button"
+                      disabled={deleteBusy}
+                      onClick={() => void deleteAccount()}
+                      type="button"
+                    >
+                      {deleteBusy ? 'Deleting account…' : 'Delete account'}
+                    </button>
+                    {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+                  </div>
+                  {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+                  <button
+                    className="button button-outline"
+                    disabled={deleteBusy}
+                    onClick={() => {
+                      void saveBeforeSignOut()
+                    }}
+                    type="button"
+                  >
+                    Sign out
+                  </button>
+                </div>
               </section>
-              <FormActions onCancel={closeModal} submitLabel="Save preferences" />
-              <section aria-labelledby="settings-export-title" className="settings-export">
-                <h3 id="settings-export-title">Export journal</h3>
-                <p>Downloads a ZIP with CSVs for coffee bags, water, recipes, gear, gear profiles, brews, and your profile (display name, currency, and temperature units).</p>
-                <button className="button button-outline settings-export-button" onClick={() => void exportData()} type="button">Download CSV export</button>
-              </section>
-              {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
-              <button
-                className="button button-outline"
-                onClick={() => {
-                  void saveBeforeSignOut()
-                }}
-                type="button"
-              >
-                Sign out
-              </button>
-            </form>
+            </div>
           )}
         </ModalShell>
       )}
@@ -1567,10 +1631,10 @@ function App() {
     }
     if (!response.ok) throw new Error(await responseError(response, 'Could not load your journal.'))
 
-    const result = await response.json() as { data: AppData | null }
+    const result = await response.json() as { data: StoredAppData | null }
     setUser(nextUser)
     if (result.data) {
-      setJournal(result.data)
+      setJournal(normalizeJournalData(result.data))
       setLocalJournal(null)
       setImportWarning('')
       setStatus('ready')
@@ -1722,6 +1786,28 @@ function App() {
     setStatus('signed-out')
   }
 
+  async function deleteAccount() {
+    const response = await fetch('/api/account', { method: 'DELETE' })
+    if (!response.ok) throw new Error(await responseError(response, 'Could not delete the account.'))
+
+    let notice = 'Your account and journal have been permanently deleted.'
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch (error) {
+      console.error('Could not clear the local journal after account deletion.', error)
+      notice = 'Your account was deleted, but this browser could not clear its saved local journal. Clear this site’s browser data to remove that copy.'
+    }
+
+    setUser(null)
+    setJournal(null)
+    setLocalJournal(null)
+    setImportWarning('')
+    setEmail('')
+    setError('')
+    setNotice(notice)
+    setStatus('signed-out')
+  }
+
   if (status === 'loading') {
     return <AuthPage loading />
   }
@@ -1768,7 +1854,9 @@ function App() {
       <JournalApp
         key={user.id}
         initialJournal={journal}
+        user={user}
         onSignOut={signOut}
+        onDeleteAccount={deleteAccount}
         syncWarning={importWarning}
       />
     )

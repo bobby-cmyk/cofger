@@ -73,7 +73,6 @@ export type TemperatureUnit = 'C' | 'F'
 
 export type AppData = {
   currency: string
-  displayName: string
   temperatureUnit: TemperatureUnit
   beans: CoffeeBean[]
   waters: WaterProduct[]
@@ -90,7 +89,6 @@ export type AppData = {
 export function initialData(): AppData {
   return {
     currency: 'SGD',
-    displayName: '',
     temperatureUnit: 'C',
     beans: [],
     waters: [],

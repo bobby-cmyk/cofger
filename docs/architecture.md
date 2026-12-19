@@ -29,7 +29,7 @@ The browser renders the React application and calls the Pages Functions API on t
 
 The API stores account, magic-link, session, and rate-limit data in dedicated D1 tables. Journal content is stored as one JSON document per user in `journals.data_json`. The document contains coffee bags, water, recipes, gear, gear profiles, brews, preferences, and last-used selections.
 
-Authentication uses passwordless email links. Link tokens and session tokens are stored in D1 as SHA-256 hashes. A successful verification creates an HttpOnly, SameSite=Lax session cookie. Sign-in links expire after 15 minutes and are single-use; sessions expire after 30 days. Production link delivery uses Resend.
+Authentication uses passwordless email links. Link tokens and session tokens are stored in D1 as SHA-256 hashes. A successful verification creates an HttpOnly, SameSite=Lax session cookie. Sign-in links expire after 15 minutes and are single-use; sessions expire after 30 days. Production link delivery uses Resend. Users can delete their account from Settings; this removes their journal, account, sessions, magic links, and login request records.
 
 ## Local development architecture
 
@@ -91,7 +91,7 @@ The form prevents brewing without a coffee bag, water, recipe, and gear profile.
 4. Save the brew. Journal changes are sent to the API after a short debounce, and the chosen bean, water, recipe, and profile become the last-used selections.
 5. Revisit coffee bags and brew details to review history, or edit and delete records from their detail views.
 
-Users can also manage water, recipes, gear, gear profiles, display name, currency, and temperature preference. The CSV export is generated in the browser as a ZIP with separate files for coffee bags, water, recipes, gear, gear profiles, brews, and profile settings.
+Users can also manage water, recipes, gear, gear profiles, currency, and temperature preference, and view the email associated with their account. Settings also provides permanent account deletion. The CSV export is generated in the browser as a ZIP with separate files for coffee bags, water, recipes, gear, gear profiles, brews, and preference settings.
 
 ## Current scope
 
