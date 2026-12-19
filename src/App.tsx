@@ -485,18 +485,62 @@ function JournalApp({
   const pendingSaveTimer = useRef<number | null>(null)
   const manualBeanName = useRef(false)
 
-  const saveJournal = useCallback((snapshot: AppData) => {
+  const latestData = useRef(data)
+  const savesInFlight = useRef(0)
+
+  useEffect(() => {
+    latestData.current = data
+  }, [data])
+
+  const saveJournal = useCallback((snapshot: AppData, keepalive = false) => {
+    savesInFlight.current += 1
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
-      const response = await fetch('/api/journal', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(snapshot),
-      })
+      const body = JSON.stringify(snapshot)
+      const init = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body }
+      let response: Response
+      try {
+        response = await fetch('/api/journal', keepalive ? { ...init, keepalive: true } : init)
+      } catch (error) {
+        // keepalive requests are limited to 64 KB; retry as a normal request for larger journals.
+        if (!keepalive) throw error
+        response = await fetch('/api/journal', init)
+      }
       if (!response.ok) throw new Error(await responseError(response, 'Could not save your journal.'))
     })
-    saveQueue.current = queuedSave
-    return queuedSave
+    const tracked = queuedSave.finally(() => {
+      savesInFlight.current -= 1
+    })
+    saveQueue.current = tracked
+    return tracked
   }, [])
+
+  useEffect(() => {
+    function flushPendingSave() {
+      if (pendingSaveTimer.current === null) return
+      window.clearTimeout(pendingSaveTimer.current)
+      pendingSaveTimer.current = null
+      void saveJournal(latestData.current, true).catch((error: unknown) => {
+        setSaveError(error instanceof Error ? error.message : 'Could not save your journal.')
+      })
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'hidden') flushPendingSave()
+    }
+
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (pendingSaveTimer.current !== null || savesInFlight.current > 0) event.preventDefault()
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pagehide', flushPendingSave)
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pagehide', flushPendingSave)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+    }
+  }, [saveJournal])
 
   useEffect(() => {
     if (firstSave.current) {
