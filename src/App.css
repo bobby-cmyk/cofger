@@ -89,12 +89,13 @@ h1, h2, h3, p { margin-top: 0; }
 .recent-heading { margin-bottom: 10px; }
 .brew-list { width: 100%; }
 .brew-row { position: relative; display: flex; align-items: center; gap: 7px; min-height: 58px; border-top: 1px solid #f0f1ec; }
-.brew-row-main { display: grid; flex: 1; grid-template-columns: 55px minmax(0, 1fr) 45px; align-items: center; gap: 10px; min-width: 0; min-height: inherit; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
+.brew-row-main { display: grid; flex: 1; grid-template-columns: 55px minmax(0, 1fr) 72px; align-items: center; gap: 10px; min-width: 0; min-height: inherit; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
 .brew-row-main:focus-visible { border-radius: 4px; outline: 2px solid #aebda5; outline-offset: -2px; }
 .brew-date { color: #9a9e94; font-size: 9px; }
 .brew-note-preview { overflow: hidden; color: #737c6e; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .tasting-preview span { overflow: hidden; padding: 4px 6px; border-radius: 4px; color: #78816f; background: #f2f4ee; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .brew-rating { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: #bb8b4e; font-size: 10px; }
+.brew-rating-label { color: #858b7f; font-size: 8px; }
 .brew-rating svg { color: #c99a58; }
 .page-title-row { align-items: center; margin-bottom: 28px; }
 .page-title-row h1 { font-size: 37px; }
@@ -215,6 +216,7 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-card-button:focus-visible { outline: 2px solid #aebda5; outline-offset: -2px; }
 .profile-card-heading { display: flex; align-items: center; gap: 9px; }
 .profile-card-heading strong { flex: 1; }
+.profile-card-footer { display: flex; margin: 9px 0 0 40px; }
 .gear-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 0 40px; }
 .gear-tags span { padding: 4px 6px; border: 1px solid #eef0ea; border-radius: 4px; color: #848a80; background: #fbfcfa; font-size: 8px; }
 .setup-add { margin-top: 6px; }
@@ -223,11 +225,10 @@ h1, h2, h3, p { margin-top: 0; }
 .recipe-card-button { display: block; width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .recipe-card-button:hover { border-color: #dce2d6; background: #fff; }
 .recipe-card-button:focus-visible { outline: 2px solid #aebda5; outline-offset: 2px; }
-.recipe-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .recipe-card .eyebrow { font-size: 8px; }
 .recipe-card h2 { margin: 5px 0; color: #3e493b; font-family: var(--serif); font-size: 22px; font-weight: 400; }
 .recipe-description { margin: 0; color: #93988e; font-size: 9px; line-height: 1.5; }
-.recipe-card-footer { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #eef0ea; color: #969d90; font-size: 8px; }
+.recipe-card-footer { display: flex; margin-top: auto; padding-top: 14px; }
 .recipe-requirement { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 12px; border: 1px solid #e7eae2; border-radius: 7px; color: #879080; background: #f5f7f2; font-size: 9px; }
 .gear-inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gear-kind-panel { min-width: 0; padding: 15px 16px; }
@@ -305,7 +306,7 @@ h1, h2, h3, p { margin-top: 0; }
 .ratio-preview span { color: #9aa195; font-size: 7px; font-weight: 700; letter-spacing: .9px; }
 .ratio-preview strong { color: #596953; font-family: var(--serif); font-size: 15px; font-weight: 400; }
 .ratio-preview small { margin-left: auto; color: #a0a59a; font-size: 8px; }
-.wheel-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 11px; border: 1px solid #e9ebe5; border-radius: 7px; background: #fff; }
+.wheel-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 8px; padding: 11px; border: 1px solid #e9ebe5; border-radius: 7px; background: #fff; }
 .wheel-group { min-width: 0; }
 .wheel-category { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: #697264; font-size: 8px; font-weight: 600; }
 .wheel-dot { width: 7px; height: 7px; border-radius: 50%; }
@@ -337,11 +338,16 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }
 .brew-detail-rating { display: flex; align-items: center; gap: 6px; color: #b98542; font-size: 11px; font-weight: 600; }
+.brew-detail-rating > span { color: #737c6e; font-weight: 500; }
 .brew-detail-section { padding-top: 13px; border-top: 1px solid #eceee7; }
 .brew-detail-section h3 { margin: 5px 0 3px; color: #485444; font-family: var(--serif); font-size: 18px; font-weight: 400; }
 .brew-detail-section > p { margin: 0; color: #8d9389; font-size: 9px; line-height: 1.5; }
+.brew-related-link { display: inline-flex; min-height: 30px; align-items: center; max-width: 100%; margin-top: 2px; padding: 0; border: 0; color: #485444; background: transparent; font-family: var(--serif); font-size: 16px; text-align: left; text-decoration: underline; text-decoration-color: #cdd4c7; text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
+.brew-related-link:focus-visible { border-radius: 3px; outline: 2px solid #aebda5; outline-offset: 2px; }
 .brew-parameter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px 15px; margin-top: 12px; }
+.brew-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 18px; margin-top: 12px; }
 .brew-comment { margin: 12px 0 0; color: #747d70; font-family: var(--serif); font-size: 13px; font-style: italic; }
+.brew-detail-section > .brew-comment { margin-top: 16px; }
 .next-step { display: grid; gap: 3px; margin-top: 12px; padding: 10px; border-radius: 6px; background: #f2f5ef; }
 .next-step strong { color: #63715d; font-size: 8px; }
 .next-step span { color: #7e8779; font-size: 9px; }
@@ -361,7 +367,7 @@ h1, h2, h3, p { margin-top: 0; }
   .page-content { padding-right: 30px; padding-left: 30px; }
   .topbar { padding-right: 30px; padding-left: 30px; }
   .coffee-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .brew-row-main { grid-template-columns: 50px minmax(0, 1fr) 45px; gap: 7px; }
+  .brew-row-main { grid-template-columns: 50px minmax(0, 1fr) 72px; gap: 7px; }
 }
 
 @media (max-width: 760px) {
@@ -382,11 +388,12 @@ h1, h2, h3, p { margin-top: 0; }
   .panel-heading h2 { font-size: 18px; }
   .recent-heading { align-items: flex-end; }
   .brew-row { gap: 5px; min-height: 56px; }
-  .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 40px; gap: 7px; }
+  .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 72px; gap: 7px; }
   .brew-date { font-size: 8px; }
   .brew-monogram { width: 29px; height: 29px; }
   .brew-note-preview { font-size: 8px; }
   .brew-rating { font-size: 9px; }
+  .brew-rating-label { font-size: 7px; }
   .page-title-row { align-items: flex-start; }
   .page-title-row .button { align-self: flex-start; min-height: 33px; padding: 0 9px; font-size: 9px; }
   .page-title-row .button svg { width: 14px; }
@@ -408,7 +415,8 @@ h1, h2, h3, p { margin-top: 0; }
   .profile-section .panel-heading { align-items: flex-start; }
   .profile-section .panel-heading .button { flex: 0 0 auto; }
   .brew-parameter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bag-brews-panel .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 40px; }
+  .brew-source-grid { grid-template-columns: 1fr; }
+  .bag-brews-panel .brew-row-main { grid-template-columns: 39px minmax(0, 1fr) 72px; }
   .coffee-card-art { height: 100px; }
   .coffee-card-copy { padding: 10px; }
   .coffee-card-copy h3 { font-size: 16px; }
@@ -437,6 +445,7 @@ h1, h2, h3, p { margin-top: 0; }
   .field input, .field select, .field textarea { min-height: 39px; font-size: 11px; }
   .wheel-groups { gap: 9px 6px; padding: 9px; }
   .note-chip { min-height: 24px; padding: 3px 5px; font-size: 7px; }
+  .brew-form textarea[name="comments"] { min-height: 76px; }
   .form-actions { position: sticky; bottom: -17px; padding: 10px 0 calc(0px + env(safe-area-inset-bottom)); background: #fbfbf8; }
   .toast { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 12px; justify-content: center; }
   .storage-warning { margin: 10px 17px 0; }
@@ -619,7 +628,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .recipe-empty-panel .empty-state { justify-items: center; text-align: center; }
 .empty-state p { margin-bottom: 0; }
 .recipe-card .eyebrow { display: block; color: #111; font-size: 12px; letter-spacing: 0; font-weight: 400; }
-.brew-row-main { grid-template-columns: 55px minmax(0, 1fr) 45px; }
+.brew-row-main { grid-template-columns: 55px minmax(0, 1fr) 72px; }
 .water-list { grid-template-columns: 1fr; }
 .field input, .field select, .field textarea { border-color: #111; }
 .modal-backdrop { background: rgba(0, 0, 0, .35) !important; }
@@ -643,7 +652,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .mobile-nav { height: calc(52px + env(safe-area-inset-bottom)); }
   .mobile-nav .nav-item { font-size: 11px; }
   .mobile-nav .nav-item.active { color: #111 !important; background: #fff !important; }
-  .brew-row-main, .bag-brews-panel .brew-row-main { grid-template-columns: 45px minmax(0, 1fr) 40px; }
+  .brew-row-main, .bag-brews-panel .brew-row-main { grid-template-columns: 45px minmax(0, 1fr) 72px; }
   .modal { border-bottom: 0; }
 }
 
@@ -762,11 +771,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   flex-direction: column;
 }
 
-.recipe-card-footer {
-  width: 100%;
-  margin-top: auto;
-}
-
 .gear-kind-panel {
   display: flex;
   flex-direction: column;
@@ -820,7 +824,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 }
 
 .coffee-card-bottom,
-.recipe-card-footer,
 .gear-item-row,
 .water-row,
 .setup-row,

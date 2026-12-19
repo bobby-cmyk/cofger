@@ -36,7 +36,7 @@ For the technology stack, architecture diagrams, and user flow, see [docs/archit
 
 The Wrangler configuration binds the Pages Functions to D1. The API stores each user's journal as one JSON document in D1; authentication tokens and session tokens are stored only as SHA-256 hashes. Magic links expire after 15 minutes, are single-use, and create an HttpOnly, SameSite=Lax session cookie that expires after 30 days. Sign-in link requests are limited to three per email address per 15 minutes.
 
-On first sign-in, if this browser has a local journal and the cloud account does not yet have one, Cofger asks whether to import it or start fresh. The browser copy is cleared only after the selected data is successfully saved to the cloud.
+On first sign-in, if this browser has a local journal and the cloud account does not yet have one, Cofger asks whether to import it or start fresh. The browser copy is cleared only after the selected data is successfully saved to the cloud. If a cloud journal already exists, any unowned local copy is associated with that account; a copy marked for another account is preserved but not offered for import.
 
 The current free tiers should cover a small personal journal: Cloudflare D1's Workers Free plan lists 5 million rows read per day, 100,000 rows written per day, and 5 GB of total storage; Resend Free lists 3,000 transactional emails per month with a 100-email daily limit. [Check current D1 limits](https://developers.cloudflare.com/d1/platform/pricing/) and [Resend pricing](https://resend.com/pricing), since quotas can change and requests stop working when free limits are reached.
 
@@ -52,6 +52,6 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
 - Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
-- Log a brew from a coffee bag, with the last-used water, recipe, and gear profile selected by default.
+- Log a brew from a coffee bag, defaulting to selections from the chronologically latest brew when available.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
 - Export the journal as a ZIP containing related CSV files.

@@ -31,6 +31,8 @@ The API stores account, magic-link, session, and rate-limit data in dedicated D1
 
 Authentication uses passwordless email links. Link tokens and session tokens are stored in D1 as SHA-256 hashes. A successful verification creates an HttpOnly, SameSite=Lax session cookie. Sign-in links expire after 15 minutes and are single-use; sessions expire after 30 days. Production link delivery uses Resend. Users can delete their account from Settings; this removes their journal, account, sessions, magic links, and login request records.
 
+Legacy local journal data is associated with a signed-in account when that account already has a cloud journal. A local copy marked for another account is preserved but is not offered for import.
+
 ## Local development architecture
 
 ```mermaid
@@ -86,10 +88,12 @@ The form prevents brewing without a coffee bag, water, recipe, and gear profile.
 ### Logging and managing brews
 
 1. Open a coffee bag and choose **Log brew**.
-2. Select water, recipe, and gear profile. The most recent brew's selections are preferred where available; otherwise Cofger uses the saved last-used selections or first available option.
+2. Select water, recipe, and gear profile. A new brew defaults to the selections on the chronologically latest brew, or the first available option when there is no matching recent selection. Editing an older brew does not change these defaults unless its brew date becomes the latest.
 3. Record dose, water amount, temperature, drawdown, grind setting, tasting notes, comments, rating, and next steps. Temperature is stored in Celsius and converted for the selected display preference.
-4. Save the brew. Journal changes are sent to the API after a short debounce, and the chosen bean, water, recipe, and profile become the last-used selections.
+4. Save the brew. Journal changes are sent to the API after a short debounce. The latest-dated brew determines the “Last used” recipe/profile and the selections for a new brew.
 5. Revisit coffee bags and brew details to review history, or edit and delete records from their detail views.
+
+Brews link to their recipe and gear profile rather than storing snapshots. Editing a recipe or profile therefore changes how older brews that reference it are displayed.
 
 Users can also manage water, recipes, gear, gear profiles, currency, and temperature preference, and view the email associated with their account. Settings also provides permanent account deletion. The CSV export is generated in the browser as a ZIP with separate files for coffee bags, water, recipes, gear, gear profiles, brews, and preference settings.
 
