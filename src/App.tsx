@@ -20,6 +20,7 @@ import {
   type TemperatureUnit,
   type WaterProduct,
 } from './model'
+import { coffeeOriginRegions } from './coffeeOrigins'
 import './App.css'
 
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
@@ -63,6 +64,80 @@ type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
 
 const STORAGE_KEY = 'cofger.v1'
 const beanColors = ['clay', 'sage', 'ochre']
+const coffeeProcessingOptions = [
+  'Washed',
+  'Natural',
+  'Honey',
+  'Pulped natural',
+  'Wet hulled',
+  'Semi-washed',
+  'Anaerobic fermentation',
+  'Carbonic maceration',
+  'Lactic fermentation',
+  'Double fermentation',
+  'Co-fermentation',
+  'Thermal shock',
+  'Monsooned',
+]
+const coffeeVarietalSuggestions = [
+  'Bourbon',
+  'Catuai',
+  'Caturra',
+  'Castillo',
+  'Catimor',
+  'Chiroso',
+  'Ethiopian landrace',
+  'Gesha',
+  'Java',
+  'Laurina',
+  'Maragogipe',
+  'Mundo Novo',
+  'Pacamara',
+  'Pacas',
+  'Parainema',
+  'Pink Bourbon',
+  'Ruiru 11',
+  'SL28',
+  'SL34',
+  'Sudan Rume',
+  'Typica',
+  'Wush Wush',
+]
+const coffeeTastingNoteSuggestions = [
+  'Almond',
+  'Apple',
+  'Apricot',
+  'Bergamot',
+  'Blackcurrant',
+  'Blueberry',
+  'Brown sugar',
+  'Caramel',
+  'Cherry',
+  'Chocolate',
+  'Citrus',
+  'Cocoa',
+  'Cranberry',
+  'Dried fruit',
+  'Floral',
+  'Grape',
+  'Hazelnut',
+  'Honey',
+  'Jasmine',
+  'Lemon',
+  'Lime',
+  'Mango',
+  'Maple syrup',
+  'Orange',
+  'Peach',
+  'Pear',
+  'Pineapple',
+  'Plum',
+  'Raspberry',
+  'Rose',
+  'Strawberry',
+  'Tangerine',
+  'Vanilla',
+]
 type StoredCoffeeBean = Omit<CoffeeBean, 'country' | 'region' | 'elevationMin' | 'elevationMax' | 'varietals'> & {
   country?: unknown
   region?: unknown
@@ -673,6 +748,11 @@ function JournalApp({
       setToast('Add at least one varietal.')
       return
     }
+    const noteValues = [form.get('notes'), form.get('notesEntry')]
+      .flatMap((value) => String(value ?? '').split(','))
+      .map((value) => value.trim())
+      .filter(Boolean)
+    const notes = [...new Map(noteValues.map((value) => [value.toLowerCase(), value])).values()]
     const bean: CoffeeBean = {
       id: editingBean?.id ?? uid(),
       name: String(form.get('name')).trim(),
@@ -683,7 +763,7 @@ function JournalApp({
       elevationMin,
       elevationMax,
       varietals,
-      notes: String(form.get('notes') ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+      notes,
       farm: String(form.get('farm') ?? '').trim(),
       remarks: String(form.get('remarks') ?? '').trim(),
       price: Number(form.get('price')),
@@ -1424,8 +1504,11 @@ function JournalApp({
 
           {modal === 'coffee' && (
             <form className="form-grid" onSubmit={saveBean}>
-              <Field label="Country"><input autoFocus defaultValue={editingBean?.country ?? ''} name="country" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Colombia" required /></Field>
-              <Field label="Region"><input defaultValue={editingBean?.region ?? ''} name="region" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Huila" /></Field>
+              <CountryRegionFields
+                country={editingBean?.country ?? ''}
+                onChange={updateGeneratedBeanName}
+                region={editingBean?.region ?? ''}
+              />
               <Field label="Farm"><input defaultValue={editingBean?.farm ?? ''} name="farm" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Farm or producer" /></Field>
               <Field label="Elevation" unit="masl">
                 <div className="range-inputs">
@@ -1433,12 +1516,15 @@ function JournalApp({
                   <input aria-label="Maximum elevation" defaultValue={editingBean?.elevationMax ?? ''} min="0" name="elevationMax" placeholder="To" type="number" />
                 </div>
               </Field>
-              <Field label="Varietal" required><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal and press Enter" /></Field>
-              <Field label="Processing"><input defaultValue={editingBean?.process ?? ''} name="process" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Washed" required /></Field>
+              <Field label="Varietal" required><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal (Enter or comma to add)" suggestions={coffeeVarietalSuggestions} /></Field>
+              <Field label="Processing"><input defaultValue={editingBean?.process ?? ''} list="coffee-processing-options" name="process" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Washed" required /></Field>
+              <datalist id="coffee-processing-options">
+                {coffeeProcessingOptions.map((option) => <option key={option} value={option} />)}
+              </datalist>
               <Field label="Roast level"><select defaultValue={editingBean?.roastLevel ?? ''} name="roastLevel" required><option value="">Choose roast</option><option>Ultra light</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field>
               <Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} name="roaster" placeholder="e.g. September Coffee" required /></Field>
               <Field label="Bag name"><input defaultValue={editingBean?.name ?? ''} name="name" onChange={() => { manualBeanName.current = true }} placeholder="Generated from origin and processing" required /></Field>
-              <Field label="Tasting notes" hint="Separate with commas"><input defaultValue={editingBean?.notes.join(', ') ?? ''} name="notes" placeholder="Peach, jasmine, honey" /></Field>
+              <Field label="Tasting notes"><TagInput initialValues={editingBean?.notes ?? []} name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} /></Field>
               <div className="form-row two-col">
                 <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
                 <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} min="1" name="weightG" placeholder="250" required type="number" /></Field>
@@ -1656,7 +1742,7 @@ function EmptyState({ title, text }: { title: string; text?: string }) {
   return <div className="empty-state"><strong>{title}</strong>{text && <p>{text}</p>}</div>
 }
 
-function TagInput({ initialValues, name, placeholder }: { initialValues: string[]; name: string; placeholder: string }) {
+function TagInput({ initialValues, name, placeholder, required = true, suggestions = [] }: { initialValues: string[]; name: string; placeholder: string; required?: boolean; suggestions?: string[] }) {
   const [values, setValues] = useState(initialValues)
   const [draft, setDraft] = useState('')
 
@@ -1685,6 +1771,7 @@ function TagInput({ initialValues, name, placeholder }: { initialValues: string[
       ))}</div>}
       <input
         autoComplete="off"
+        list={suggestions.length ? `${name}-suggestions` : undefined}
         name={`${name}Entry`}
         onBlur={() => addValues(draft)}
         onChange={(event) => setDraft(event.target.value)}
@@ -1697,12 +1784,71 @@ function TagInput({ initialValues, name, placeholder }: { initialValues: string[
           }
         }}
         placeholder={placeholder}
-        required={values.length === 0}
+        required={required && values.length === 0}
         type="text"
         value={draft}
       />
+      {suggestions.length > 0 && (
+        <datalist id={`${name}-suggestions`}>
+          {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+        </datalist>
+      )}
       <input name={name} type="hidden" value={values.join(', ')} />
     </div>
+  )
+}
+
+function CountryRegionFields({
+  country,
+  onChange,
+  region,
+}: {
+  country: string
+  onChange: (form: HTMLFormElement) => void
+  region: string
+}) {
+  const [countryValue, setCountryValue] = useState(country)
+  const matchingCountry = Object.keys(coffeeOriginRegions).find(
+    (name) => name.toLocaleLowerCase() === countryValue.trim().toLocaleLowerCase(),
+  )
+  const regions = matchingCountry ? coffeeOriginRegions[matchingCountry] : []
+
+  const updateGeneratedName = (form: HTMLFormElement | null) => {
+    if (form) onChange(form)
+  }
+
+  return (
+    <>
+      <Field label="Country">
+        <input
+          autoFocus
+          defaultValue={country}
+          list="coffee-country-options"
+          name="country"
+          onChange={(event) => {
+            setCountryValue(event.currentTarget.value)
+            updateGeneratedName(event.currentTarget.form)
+          }}
+          placeholder="Colombia"
+          required
+        />
+      </Field>
+      <datalist id="coffee-country-options">
+        {Object.keys(coffeeOriginRegions).map((name) => <option key={name} value={name} />)}
+      </datalist>
+      <Field label="Region">
+        <input
+          defaultValue={region}
+          list="coffee-region-options"
+          name="region"
+          onChange={(event) => updateGeneratedName(event.currentTarget.form)}
+          placeholder="Huila"
+        />
+      </Field>
+      <datalist id="coffee-region-options">
+        {regions.map((name) => <option key={name} value={name} />)}
+      </datalist>
+    </>
   )
 }
 
